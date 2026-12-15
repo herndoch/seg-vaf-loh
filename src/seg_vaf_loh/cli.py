@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.50,
         help="Exploratory threshold for exploratory_wseg_flag (default: 0.50; NOT a calibrated prevalence cutoff).",
     )
+    p.add_argument("--ploidy-col", default=None, help="Optional autosomal modal copy number (B) column in --targets for ploidy-adjusted w_seg_ploidy / p_seg_ploidy.")
     p.add_argument("--purity-col", default=None, help="Optional external purity column name in --targets.")
     p.add_argument(
         "--purity-scale",
@@ -53,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         output_path=args.out,
         targets_sep="," if args.targets_csv else "\t",
         w_thresh=args.w_thresh,
+        ploidy_col=args.ploidy_col,
         external_purity_col=args.purity_col,
         external_purity_scale=args.purity_scale,
         overlap_policy=args.overlap_policy,
@@ -63,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     n_flag = int((scored["exploratory_wseg_flag"] == 1).sum()) if "exploratory_wseg_flag" in scored.columns else 0
     n_ov = int(scored["overlapping_seg_flag"].sum()) if "overlapping_seg_flag" in scored.columns else 0
     print(
-        f"[seg-vaf-loh v0.2.0] Scored {n_tot} rows | wt_loss_sig: {n_sig} | "
+        f"[seg-vaf-loh v0.3.0] Scored {n_tot} rows | wt_loss_sig: {n_sig} | "
         f"w_seg: {n_wseg} | exploratory w_seg <= {args.w_thresh:.2f} flags: {n_flag} | "
         f"overlapping segs: {n_ov} -> {args.out}"
     )

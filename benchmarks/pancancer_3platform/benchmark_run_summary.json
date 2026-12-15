@@ -1,0 +1,28 @@
+{
+  "total_variant_rows": 21396,
+  "total_unique_patients": 10428,
+  "cohorts": {
+    "TCGA_PanCan": {
+      "variant_rows": 15097,
+      "unique_patients": 6485,
+      "cancer_types": 32,
+      "genes": 35,
+      "loh_events_1perPt": 2375
+    },
+    "CPTAC3_GDC": {
+      "variant_rows": 3781,
+      "unique_patients": 1425,
+      "cancer_types": 21,
+      "genes": 35,
+      "loh_events_1perPt": 512
+    },
+    "MSK_IMPACT_FFPE": {
+      "variant_rows": 2518,
+      "unique_patients": 2518,
+      "cancer_types": 1,
+      "genes": 3,
+      "loh_events_1perPt": 487
+    }
+  },
+  "runtime_sec": 427.5
+}

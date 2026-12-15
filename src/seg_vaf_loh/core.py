@@ -49,7 +49,7 @@ import pandas as pd
 AUTOSOMES = {str(k) for k in range(1, 23)}
 
 _SEG_ALIASES = {
-    "ID": ["id", "gdc_aliquot", "sample", "sample_id", "tumor_sample_barcode"],
+    "ID": ["id", "gdc_aliquot", "gdc_aliquot_id", "sample", "sample_id", "tumor_sample_barcode"],
     "chrom": ["chrom", "chromosome", "chr"],
     "loc.start": ["loc.start", "start", "loc_start", "start_position"],
     "loc.end": ["loc.end", "end", "loc_end", "end_position"],
@@ -245,6 +245,7 @@ def compute_wt_loss_metrics(
     vaf_col: str = "vaf",
     r_col: str = "R_seg",
     purity_col: str = "p_seg",
+    ploidy_col: Optional[str] = None,
     external_purity_col: Optional[str] = None,
     external_purity_scale: Literal["fraction", "percent"] = "fraction",
     w_thresh: float = 0.50,
@@ -290,6 +291,30 @@ def compute_wt_loss_metrics(
         out["exploratory_wseg_flag"] = np.where(
             np.isfinite(w_seg), (w_seg <= w_thresh + boundary_tol).astype(float), np.nan
         )
+
+        # Optional general-ploidy correction when autosomal baseline ploidy B is supplied
+        # Exact identity for single-copy downward step L = B - 1:
+        #   w_seg_ploidy = w_seg + (B - 2)
+        #   p_seg_ploidy = p_seg / (1 - 0.5 * (B - 2) * p_seg)
+        if ploidy_col is not None:
+            if ploidy_col not in out.columns:
+                raise ValueError(f"ploidy_col {ploidy_col!r} not found in dataframe.")
+            b_raw = pd.to_numeric(out[ploidy_col], errors="coerce").to_numpy(float)
+            b_val = np.where(np.isfinite(b_raw) & (b_raw >= 1.0), b_raw, np.nan)
+            w_seg_ploidy = w_seg + (b_val - 2.0)
+            denom = 1.0 - 0.5 * (b_val - 2.0) * p_seg
+            with np.errstate(divide="ignore", invalid="ignore"):
+                p_seg_ploidy = np.where(denom > 0.05, p_seg / denom, np.nan)
+            p_seg_ploidy = np.where(
+                np.isfinite(p_seg_ploidy) & (p_seg_ploidy > 0.0) & (p_seg_ploidy <= 1.0 + 1e-9),
+                np.minimum(p_seg_ploidy, 1.0),
+                np.nan,
+            )
+            out["p_seg_ploidy"] = p_seg_ploidy
+            out["w_seg_ploidy"] = w_seg_ploidy
+            out["exploratory_wseg_ploidy_flag"] = np.where(
+                np.isfinite(w_seg_ploidy), (w_seg_ploidy <= w_thresh + boundary_tol).astype(float), np.nan
+            )
 
     if external_purity_col is not None:
         if external_purity_col not in out.columns:
@@ -388,6 +413,37 @@ def _derive_vaf_column(targets: pd.DataFrame) -> pd.Series:
     return pd.Series(v, index=targets.index, dtype=float)
 
 
+def score_dataframe(
+    targets_df: pd.DataFrame,
+    seg_df: pd.DataFrame,
+    *,
+    w_thresh: float = 0.50,
+    ploidy_col: Optional[str] = None,
+    external_purity_col: Optional[str] = None,
+    external_purity_scale: Literal["fraction", "percent"] = "fraction",
+    overlap_policy: Literal["narrowest", "nan", "error"] = "narrowest",
+    loss_step_bounds: Tuple[float, float] = (-0.75, -0.15),
+    min_loss_seg_bp: float = 5e6,
+) -> pd.DataFrame:
+    """In-memory convenience wrapper combining VAF derivation, `.seg` features, and LOH scoring."""
+    targets = targets_df.rename(columns=_resolve_columns(targets_df.columns, _TARGET_ALIASES)).copy()
+    targets["vaf"] = _derive_vaf_column(targets)
+    feat_df = extract_seg_features(
+        seg_df,
+        targets,
+        loss_step_bounds=loss_step_bounds,
+        min_loss_seg_bp=min_loss_seg_bp,
+        overlap_policy=overlap_policy,
+    )
+    return compute_wt_loss_metrics(
+        feat_df,
+        ploidy_col=ploidy_col,
+        external_purity_col=external_purity_col,
+        external_purity_scale=external_purity_scale,
+        w_thresh=w_thresh,
+    )
+
+
 def infer_loh_from_files(
     seg_path: str,
     targets_path: str,
@@ -396,6 +452,7 @@ def infer_loh_from_files(
     seg_sep: str = "\t",
     targets_sep: str = "\t",
     w_thresh: float = 0.50,
+    ploidy_col: Optional[str] = None,
     external_purity_col: Optional[str] = None,
     external_purity_scale: Literal["fraction", "percent"] = "fraction",
     overlap_policy: Literal["narrowest", "nan", "error"] = "narrowest",
@@ -437,6 +494,7 @@ def infer_loh_from_files(
     scored = compute_wt_loss_metrics(
         feat_df,
         w_thresh=w_thresh,
+        ploidy_col=ploidy_col,
         external_purity_col=external_purity_col,
         external_purity_scale=external_purity_scale,
     )

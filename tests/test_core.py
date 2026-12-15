@@ -1,4 +1,4 @@
-"""Comprehensive unit, WGD-bias, edge-case, and CLI tests for seg_vaf_loh (v0.2.0)."""
+"""Comprehensive unit, WGD-bias, ploidy-recovery, edge-case, and CLI tests for seg_vaf_loh (v0.3.0)."""
 
 import math
 import os
@@ -11,6 +11,7 @@ from seg_vaf_loh import (
     compute_wt_loss_metrics,
     extract_seg_features,
     infer_loh_from_files,
+    score_dataframe,
     strip_germline_band,
 )
 from seg_vaf_loh.cli import main as cli_main
@@ -211,6 +212,32 @@ class TestSegVafLoh(unittest.TestCase):
             scored = pd.read_csv(out_p, sep="\t").set_index("sample_id")
             self.assertEqual(scored.loc["SYN-01", "exploratory_wseg_flag"], 1.0)
             self.assertEqual(scored.loc["SYN-02", "exploratory_wseg_flag"], 0.0)
+
+    def test_ploidy_adjusted_recovery_and_gdc_aliquot_id(self):
+        """Supplying ploidy_col (B) removes exact w_seg - W = 2 - B bias and parses GDC_Aliquot_ID."""
+        rows_s, rows_t = [], []
+        for sid, p, B, L, M, W in [
+            ("DIP_1_1", 0.50, 2, 1, 1, 1),
+            ("TRIP_1_1", 0.50, 3, 2, 1, 1),
+            ("TET_2_2", 0.50, 4, 3, 2, 2),
+            ("TET_3_0", 0.50, 4, 3, 3, 0),
+        ]:
+            s, t = _make_synthetic_genome(sid, p, M, W, bg_copies=B, loss_step_copies=L)
+            t["true_B"] = B
+            t["true_W"] = W
+            t["true_p"] = p
+            rows_s.extend(s)
+            rows_t.append(t)
+        gdc_seg = pd.DataFrame(rows_s).rename(columns={
+            "ID": "GDC_Aliquot_ID", "chrom": "Chromosome", "loc.start": "Start", "loc.end": "End", "seg.mean": "Segment_Mean"
+        })
+        res = score_dataframe(pd.DataFrame(rows_t), gdc_seg, ploidy_col="true_B").set_index("sample_id")
+        for sid, row in res.iterrows():
+            self.assertAlmostEqual(row["w_seg_ploidy"], row["true_W"], places=6)
+            self.assertAlmostEqual(row["p_seg_ploidy"], row["true_p"], places=6)
+        self.assertEqual(res.loc["TET_2_2", "exploratory_wseg_flag"], 1.0)
+        self.assertEqual(res.loc["TET_2_2", "exploratory_wseg_ploidy_flag"], 0.0)
+        self.assertEqual(res.loc["TET_3_0", "exploratory_wseg_ploidy_flag"], 1.0)
 
 
 if __name__ == "__main__":

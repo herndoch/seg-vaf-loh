@@ -1,29 +1,36 @@
 # Changelog
 
-All notable changes to `seg-vaf-loh` are documented in this file.
+## [0.3.0] — 2026-12-15 (Pan-Cancer Multi-Platform Validation, Ploidy Mode & CI)
 
-## [0.2.0] - 2026-12-14
+### Added
+- **Pan-cancer multi-platform benchmark (`N = 10,428` unique patients, `21,396` canonical driver mutations across 15 oncogenes and 20 tumor suppressors)** in `benchmarks/pancancer_3platform/`:
+  - **TCGA PanCanAtlas (`N = 6,485`, 32 cancer types):** strictly BAF-free Affymetrix SNP6 total-intensity CBS `.seg` + MC3 MAF vs. ABSOLUTE (`wt_loss_sig` AUC `0.843`, $+0.148$ over raw VAF; beats raw VAF in `28/28` cancer types with $\ge 20$ patients).
+  - **NCI GDC CPTAC-3 (`N = 1,425` exact 1-per-case tumor-aliquot triples, 21 organ sites):** WGS/WES `GATK4 CNV` `.seg` + Ensemble MAF vs. AscatNGS (`wt_loss_sig` AUC `0.914`, AP `0.879`; $+0.127$ over raw VAF, $+0.121$ over raw `.seg`).
+  - **MSK-IMPACT FFPE (`N = 2,518` NSCLC across 4 targeted clinical assays):** GENIE 20.0 clinical `.seg` + MAF vs. FACETS (`wt_loss_sig` AUC `0.849`, `w_seg` `0.883`).
+- **Optional ploidy-adjusted mode (`ploidy_col` / `--ploidy-col`):** implements exact single-step correction `w_seg_ploidy = w_seg + (B - 2)` and `p_seg_ploidy = p_seg / (1 - 0.5*(B - 2)*p_seg)` when autosomal modal copy number $B$ is supplied, alongside empirical documentation of the `(B, L)` joint unidentifiability boundary (`12–26%` of tetraploid tumors exhibit two-copy pre-WGD `4 -> 2` steps).
+- **In-memory `score_dataframe()` convenience API** exported at top level (`from seg_vaf_loh import score_dataframe`).
+- **Native `GDC_Aliquot_ID` header alias** (caught on real CPTAC-3 `GATK4 CNV` `.seg` files).
+- **GitHub Actions CI** (`.github/workflows/ci.yml` testing Python 3.10–3.12), runnable zero-dependency synthetic demo (`examples/run_synthetic_demo.py`), and JOSS software paper (`paper/paper.md`, `paper/paper.bib`).
+- **Updated pan-cancer Graphical Abstract (`v0.3.0`)** in `docs/`.
 
-Major scientific framing, benchmark reconciliation, and edge-case bug-fix release following an independent adversarial red-team audit of `v0.1.0` (commit `028d1b4`).
+---
 
-### Scientific & Framing Corrections
-- **Elevated `wt_loss_sig` to the primary portable ranking score** and reframed `w_seg` as a **conditional, diploid-referenced heuristic ranking score** rather than an absolute wild-type copy-number measurement or calibrated prevalence estimator.
-- **Documented exact ploidy / whole-genome doubling (WGD) bias:** Added the general derivation `w_seg - W = 2 - B` for autosomal median copy number `B` and single-copy deletion step `L = B - 1`, along with empirical WGD false-positive rates (`15.2%` non-WGD → `30.7%` WGD → `40.0%` ploidy ≥ 3.5 in MSK).
-- **Removed overstated claims:** Removed `100% coverage` (actual MSK locus coverage `2,518/2,543 = 99.0%`), `100% germline-SNP immune`, `no-.seg ceiling ~0.65` (raw VAF reaches `0.713` MSK / `0.764` GDC), the disproved low-TMB panel-anchor specificity explanation, and prevalence-recovery claims (at `w_seg <= 0.50`, prevalence is overestimated by `+12.98 pp` in MSK and `+10.99 pp` in GDC, with GDC FDP `64.8%`).
-- **Disclosed upstream provenance and selection caveats:** Added transparent disclosure of reference-dependent cohort filtering, the `638` step-absent MSK genomes, non-transportable cross-cohort calibration (`MSK -> GDC` / `GDC -> MSK`), GDC `GATK4 ModelSegments` upstream allelic inputs, MSK GENIE `.seg` track coincidence with MSK-IMPACT 50K, and the 7 mismatched GDC case-vs-aliquot triples (`N = 519` exact triples improve AP from `0.540 -> 0.600`).
+## [0.2.0] — 2026-12-14 (Post–Red-Team Audit Revision)
 
-### Reconciled Benchmark Table (`benchmarks/benchmark_summary_zero_phi.csv`)
-- Removed rows belonging to an unshipped combined-purity estimator (`w_hat_combined`) and replaced them with exact `wt_loss_sig` and `w_seg` metrics across all copy-number strata (`2-copy`, `>=3-copy`, and `CNA = 0`-restricted), all 4 `MSK-IMPACT` assay versions, per-driver breakdowns, and exact `N = 519` GDC tumor-aliquot triples.
-- Corrected MSK `wt_loss_sig` tie-corrected average precision (`0.621`, previously `0.612`), naive rule tie-corrected AP (`0.278` MSK / `0.126` GDC), and removed mismatched Sens/Spec values copied onto GDC `wt_loss_sig`.
+### Scientific Reframing
+- Repositioned `wt_loss_sig` as the **primary portable ranking score** and `w_seg` as a **conditional, diploid-referenced heuristic** rather than an absolute wild-type copy caller or calibrated prevalence estimator.
+- Derived and documented exact general-ploidy bias (`w_seg - W = 2 - B` for single-copy steps `L = B - 1`), WGD FPR inflation, failed cross-cohort probability calibration, upstream `.seg` provenance, and post-duplication mutation caveats.
 
-### Code & Edge-Case Bug Fixes (`src/seg_vaf_loh/core.py`, `cli.py`)
-- **Fixed native GDC `.seg` header parsing:** Resolve `GDC_Aliquot`, `Chromosome`, `Start`, `End`, `Segment_Mean` case-insensitively *before* streaming chunks.
-- **Fixed row-wise depth fallback & zero-depth handling:** Fall back row-by-row from missing/non-positive `t_depth` to `t_alt_count + t_ref_count`; coerce zero/invalid depths cleanly to `NaN`.
-- **Fixed invalid VAF handling:** Strictly coerce VAF values outside `[0.0, 1.0]` to `NaN` rather than producing bogus calls.
-- **Fixed mixed external purity unit corruption:** Replaced silent `max > 1.0` division with explicit `external_purity_scale` (`"fraction"` or `"percent"`), raising `ValueError` on mixed or out-of-range scales.
-- **Fixed order-dependent overlapping segments:** Added deterministic `overlap_policy` (`"narrowest"`, `"nan"`, `"error"`) plus an `overlapping_seg_flag` output column.
-- **Removed dead `purity_clip` defaults & misleading `low_purity_flag`:** Under default `loss_step_bounds = (-0.75, -0.15)`, `p_seg` lies intrinsically in `[0.1975, 0.8108]`. Replaced `low_purity_flag` with `p_seg_defined`, added `1e-12` boundary tolerance for exact `0.50` comparisons, and renamed `loh_call_wseg` to `exploratory_wseg_flag`.
-- **Expanded unit tests (`tests/test_core.py`):** Added automated tests covering WGD/triploid/tetraploid structural bias (`w_seg - W = 2 - B`) and every edge-case bug above.
+### Bug Fixes (All 7 Synthetic Red-Team Audit Failures Resolved)
+1. Native GDC `.seg` headers resolved case-insensitively before chunked streaming.
+2. Row-wise VAF fallback from missing/non-positive `t_depth` to `t_alt_count + t_ref_count`.
+3. Zero depth and out-of-range VAFs strictly coerced to `NaN`.
+4. Explicit `external_purity_scale` (`"fraction"` / `"percent"`) raising `ValueError` on mixed or out-of-range units.
+5. Order-independent overlapping segment resolution (`overlap_policy` + `overlapping_seg_flag`).
+6. Removed dead `purity_clip` default and misleading `low_purity_flag`; added `p_seg_defined`, exact `0.50` boundary tolerance, and renamed `loh_call_wseg` -> `exploratory_wseg_flag`.
+7. Reconciled zero-PHI benchmark CSV against exact shipped estimators.
 
-## [0.1.0] - 2026-12-14
+---
+
+## [0.1.0] — 2026-12-14
 - Initial public release.
