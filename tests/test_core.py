@@ -239,6 +239,113 @@ class TestSegVafLoh(unittest.TestCase):
         self.assertEqual(res.loc["TET_2_2", "exploratory_wseg_ploidy_flag"], 0.0)
         self.assertEqual(res.loc["TET_3_0", "exploratory_wseg_ploidy_flag"], 1.0)
 
+    def test_blank_and_whitespace_ids_never_join(self):
+        """Blank or whitespace-only IDs must never join across missing keys."""
+        seg = pd.DataFrame([
+            {"ID": "   ", "chrom": "1", "loc.start": 1, "loc.end": 200_000_000, "seg.mean": 0.0},
+            {"ID": "", "chrom": "7", "loc.start": 110_000_000, "loc.end": 120_000_000, "seg.mean": -0.5},
+        ])
+        tgt = pd.DataFrame([
+            {"sample_id": "  ", "chrom": "7", "pos": 116_411_990, "vaf": 0.50},
+            {"sample_id": None, "chrom": "7", "pos": 116_411_990, "vaf": 0.50},
+        ])
+        res = score_dataframe(tgt, seg)
+        self.assertTrue(res["R_seg"].isna().all())
+        self.assertTrue(res["wt_loss_sig"].isna().all())
+
+    def test_leading_zero_ids_preserved_when_streaming(self):
+        """Numeric-looking IDs with leading zeros (e.g. '00123') must not be coerced to int."""
+        s_rows, _ = _make_synthetic_genome("00123", 0.50, 2, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            seg_p = os.path.join(tmp, "lz.seg")
+            maf_p = os.path.join(tmp, "lz.tsv")
+            pd.DataFrame(s_rows).to_csv(seg_p, sep="\t", index=False)
+            pd.DataFrame([
+                {"sample_id": "00123", "chrom": "7", "pos": 116_411_990, "vaf": 0.50}
+            ]).to_csv(maf_p, sep="\t", index=False)
+            scored = infer_loh_from_files(seg_p, maf_p)
+            self.assertEqual(scored.loc[0, "sample_id"], "00123")
+            self.assertAlmostEqual(scored.loc[0, "w_seg"], 0.0, places=6)
+
+    def test_integral_float_chromosomes_and_sex_chrom_guardrail(self):
+        """Integral float chroms (e.g. 7.0) match chr7; non-autosomal X returns NaN + flag."""
+        s_rows, _ = _make_synthetic_genome("C1", 0.50, 2, 0)
+        seg = pd.DataFrame(s_rows)
+        seg["chrom"] = seg["chrom"].astype(float)  # 1.0, 2.0, 7.0
+        tgt = pd.DataFrame([
+            {"sample_id": "C1", "chrom": "chr7", "pos": 116_411_990, "vaf": 0.50},
+            {"sample_id": "C1", "chrom": "chrX", "pos": 10_000_000, "vaf": 0.50},
+        ])
+        with self.assertWarns(UserWarning):
+            res = score_dataframe(tgt, seg)
+        self.assertAlmostEqual(res.loc[0, "w_seg"], 0.0, places=6)
+        self.assertFalse(bool(res.loc[0, "non_autosomal_flag"]))
+        self.assertTrue(bool(res.loc[1, "non_autosomal_flag"]))
+        self.assertTrue(np.isnan(res.loc[1, "wt_loss_sig"]))
+
+    def test_generated_column_collision_rejected(self):
+        """Existing user columns named like generated outputs (e.g. p_seg / R_seg) raise ValueError."""
+        s_rows, t = _make_synthetic_genome("COL1", 0.50, 2, 0)
+        t["p_seg"] = 0.42
+        with self.assertRaises(ValueError):
+            score_dataframe(pd.DataFrame([t]), pd.DataFrame(s_rows))
+
+    def test_infinite_external_purity_and_missing_ploidy_col_rejected(self):
+        """Infinite external purity and missing ploidy_col must raise ValueError upfront."""
+        df = pd.DataFrame([{"vaf": 0.50, "R_seg": 1.0, "ext_p": float("inf")}])
+        with self.assertRaises(ValueError):
+            compute_wt_loss_metrics(df, external_purity_col="ext_p")
+        with self.assertRaises(ValueError):
+            compute_wt_loss_metrics(df, ploidy_col="nonexistent_B")
+
+    def test_proposition2_exact_integer_observational_equivalence(self):
+        """Proposition 2 counterexample: distinct integer states (W=2 vs W=0) yield identical summaries."""
+        # State A: B=4, p=1/2, L=3, C=4, M=2, W=2 -> R=1, VAF=1/3, R_step=5/6
+        # State B: B=4, p=1/5, L=2, C=4, M=4, W=0 -> R=1, VAF=1/3, R_step=5/6
+        sA, tA = _make_synthetic_genome("STATE_A", 0.50, 2, 2, bg_copies=4, loss_step_copies=3)
+        sB, tB = _make_synthetic_genome("STATE_B", 0.20, 4, 0, bg_copies=4, loss_step_copies=2)
+        tA["B"], tB["B"] = 4, 4
+        res = score_dataframe(pd.DataFrame([tA, tB]), pd.DataFrame(sA + sB), ploidy_col="B").set_index("sample_id")
+        for col in ("R_seg", "vaf", "wt_loss_sig", "p_seg", "w_seg", "w_seg_ploidy", "p_seg_ploidy"):
+            self.assertAlmostEqual(res.loc["STATE_A", col], res.loc["STATE_B", col], places=10)
+        self.assertAlmostEqual(res.loc["STATE_B", "w_seg_ploidy"], 2.0, places=10)  # false negative for true W=0!
+
+    def test_vaf_precedence_inconsistent_counts_extreme_r_and_ploidy_status(self):
+        """Invalid explicit VAF stays NaN, inconsistent counts flagged, extreme R flagged, ploidy status emitted."""
+        s_rows, _ = _make_synthetic_genome("E1", 0.60, 2, 0, bg_copies=4, loss_step_copies=2)
+        # Add extreme amplicon on chr8 (R_seg ~ 2^10.885 = 1891)
+        s_rows.append({"ID": "E1", "chrom": "8", "loc.start": 1, "loc.end": 5_000_000, "seg.mean": math.log2(1891.29)})
+        tgt = pd.DataFrame([
+            # Row 0: invalid explicit VAF=1.5 should NOT fall back to counts; counts alt>dp flagged
+            {"sample_id": "E1", "chrom": "7", "pos": 116_411_990, "vaf": 1.5, "t_alt_count": 60, "t_depth": 50, "B": 4},
+            # Row 1: extreme amplicon R_seg=1891 stays finite and triggers extreme_r_flag
+            {"sample_id": "E1", "chrom": "8", "pos": 2_000_000, "vaf": 0.40, "t_alt_count": 40, "t_depth": 100, "B": 4},
+        ])
+        res = score_dataframe(tgt, pd.DataFrame(s_rows), ploidy_col="B")
+        self.assertTrue(np.isnan(res.loc[0, "vaf"]))
+        self.assertTrue(bool(res.loc[0, "count_inconsistent_flag"]))
+        self.assertTrue(bool(res.loc[1, "extreme_r_flag"]))
+        self.assertTrue(np.isfinite(res.loc[1, "wt_loss_sig"]))
+        # p_seg for B=4, L=2, p=0.60 is 2*0.6*2 / (0.8 + 2.4) = 0.75 -> denom = 1 - 0.75 = 0.25 -> p_raw=3.0 > 1 -> gt_1
+        self.assertEqual(res.loc[1, "p_seg_ploidy_status"], "gt_1")
+        self.assertTrue(np.isnan(res.loc[1, "p_seg_ploidy"]))
+        self.assertAlmostEqual(res.loc[1, "p_seg_ploidy_raw"], 3.0, places=6)
+
+    def test_all_shipped_benchmark_csvs_parse_cleanly(self):
+        """Every CSV under benchmarks/ must parse cleanly with uniform column counts."""
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bench_dir = os.path.join(repo_root, "benchmarks")
+        csv_paths = []
+        for root, _, files in os.walk(bench_dir):
+            for fn in files:
+                if fn.endswith(".csv"):
+                    csv_paths.append(os.path.join(root, fn))
+        self.assertGreater(len(csv_paths), 0)
+        for p in csv_paths:
+            df = pd.read_csv(p)
+            self.assertGreater(len(df), 0, msg=f"Empty CSV: {p}")
+            self.assertGreater(len(df.columns), 2, msg=f"Bad schema: {p}")
+
 
 if __name__ == "__main__":
     unittest.main()

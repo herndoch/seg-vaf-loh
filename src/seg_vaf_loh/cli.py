@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     n_flag = int((scored["exploratory_wseg_flag"] == 1).sum()) if "exploratory_wseg_flag" in scored.columns else 0
     n_ov = int(scored["overlapping_seg_flag"].sum()) if "overlapping_seg_flag" in scored.columns else 0
     print(
-        f"[seg-vaf-loh v0.3.0] Scored {n_tot} rows | wt_loss_sig: {n_sig} | "
+        f"[seg-vaf-loh v0.4.0] Scored {n_tot} rows | wt_loss_sig: {n_sig} | "
         f"w_seg: {n_wseg} | exploratory w_seg <= {args.w_thresh:.2f} flags: {n_flag} | "
         f"overlapping segs: {n_ov} -> {args.out}"
     )

@@ -24,12 +24,12 @@ MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_nMinor0,wt_loss_sig_primary,1591,304,0.84
 MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_nMinor0,w_seg_conditional,1163,260,0.892,,,,,,,,22.4,Exact w_seg on IMPACT468
 MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_nMinor0,wt_loss_sig_primary,297,49,0.850,,,,,,,,16.5,Exact wt_loss_sig on IMPACT505
 MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_nMinor0,w_seg_conditional,225,39,0.875,,,,,,,,17.3,Exact w_seg on IMPACT505
-MSK-IMPACT_FFPE,No_WGD_Ploidy_Stratum,FACETS_nMinor0,w_seg_conditional,1129,,,,,,,,,,15.2% FPR at <=0.50; mean w_seg discrepancy -0.145
-MSK-IMPACT_FFPE,WGD_Positive_Stratum,FACETS_nMinor0,w_seg_conditional,751,,0.917,,,,,,,,30.7% FPR at <=0.50 (40.0% at ploidy>=3.5); mean w_seg discrepancy -0.995
+MSK-IMPACT_FFPE,No_WGD_Ploidy_Stratum,FACETS_nMinor0,w_seg_conditional,1129,,,,,,,,,,,15.2% FPR at <=0.50; mean w_seg discrepancy -0.145
+MSK-IMPACT_FFPE,WGD_Positive_Stratum,FACETS_nMinor0,w_seg_conditional,751,,0.917,,,,,,,,,30.6% FPR at <=0.50 (40.0% at ploidy>=3.5); mean w_seg discrepancy -0.995
 NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,Naive_CNA_or_VAF55,526,39,0.537,0.499,0.585,0.126,7.7,99.8,75.0,0.8,7.4,Tie-corrected AP (0.126 vs legacy 0.270)
 NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,Raw_Driver_VAF,526,39,0.764,0.701,0.824,0.175,43.6,86.4,20.5,15.8,7.4,No .seg required
 NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,wt_loss_sig_primary,526,39,0.895,0.822,0.952,0.540,,,,,7.4,Primary ranking score (case-level join; KRAS=28/39 LOH)
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,w_seg_conditional,455,38,0.892,0.814,0.949,0.523,81.6,86.3,35.2,19.3,8.4,No gain over matched wt_loss_sig (0.896, delta -0.004); FDP=64.8%, +10.99 pp prev error
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,w_seg_conditional,455,38,0.892,0.814,0.949,0.523,81.6,86.3,35.2,19.3,8.4,"No gain over matched wt_loss_sig (0.896, delta -0.004); FDP=64.8%, +10.99 pp prev error"
 NCI_GDC_ALCH_CPTAC3,Exact_Tumor_Aliquot_Triples_519,ascatNgs_nMinor0,wt_loss_sig_primary,519,39,0.897,,,0.600,,,,,7.5,Excludes 7 mismatched tumor-aliquot cases; improves AP 0.540 -> 0.600
 NCI_GDC_ALCH_CPTAC3,Exact_Tumor_Aliquot_Triples_519,ascatNgs_nMinor0,w_seg_conditional,448,38,0.894,,,0.584,81.6,86.6,36.0,19.2,8.5,Exact tumor-aliquot triples; improves AP 0.523 -> 0.584
 NCI_GDC_ALCH_CPTAC3,Driver_METex14,ascatNgs_nMinor0,wt_loss_sig_primary,13,5,0.600,0.250,0.900,0.510,,,,,38.5,Small sample (wide CI; not robust MET-only validation)

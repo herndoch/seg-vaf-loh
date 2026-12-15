@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seg-vaf-loh"
-version = "0.3.0"
+version = "0.4.0"
 description = "Exploratory summary-data LOH ranking scores from continuous clinical .seg and somatic VAF tables (without raw BAM or explicit BAF inputs)."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
     {name = "Charles Herndon"}
 ]

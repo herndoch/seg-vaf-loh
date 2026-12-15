@@ -1,0 +1,9 @@
+cohort,rule,n_groups,total_patients,wins_over_vaf,exact_ties,losses_vs_vaf,median_delta_auc
+TCGA_PanCan,All_N_ge_20,30,6450,30,0,0,0.14709223435108415
+TCGA_PanCan,Plotted_N_ge_20_pos5_neg5,28,6097,28,0,0,0.1375158994543355
+TCGA_PanCan,Frozen_events_ge_20,24,5953,24,0,0,0.12804927187030257
+TCGA_PanCan,Table7_N_ge_15_pos5_neg5,29,6113,29,0,0,0.12818010832520188
+CPTAC3_GDC,All_N_ge_20,9,1384,7,1,1,0.09691934925579793
+CPTAC3_GDC,Plotted_N_ge_20_pos5_neg5,9,1384,7,1,1,0.09691934925579793
+CPTAC3_GDC,Frozen_events_ge_20,8,1364,7,0,1,0.10690946937906354
+CPTAC3_GDC,Table7_N_ge_15_pos5_neg5,10,1401,8,1,1,0.09596200889493911
