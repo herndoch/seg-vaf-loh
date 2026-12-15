@@ -2,6 +2,8 @@
 
 **BAF-free, BAM-free locus-level Loss of Heterozygosity (LOH) inference from summary clinical `.seg` and MAF tables.**
 
+![seg-vaf-loh Graphical Abstract](docs/seg_vaf_loh_graphical_abstract.png)
+
 Public cancer genomic portals (e.g., cBioPortal, AACR Project GENIE) and routine clinical sequencing exports typically omit raw BAM alignments, germline heterozygous SNP B-allele frequency (BAF) tracks, and tumor purity estimates—providing only somatic mutation VAFs and total copy-number segments (`.seg`). Discrete copy-number calls (`CNA = 0`) routinely conceal copy-neutral LOH (`2:0`), hemizygous loss (`1:0`), and gained-LOH (`≥3:0`).
 
 `seg-vaf-loh` implements two **zero-training, germline-SNP–immune** physics estimators that recover driver-locus LOH—including copy-neutral LOH and gained-LOH—directly from summary `.seg` + somatic VAF files without matched normals, BAMs, or BAFs.
