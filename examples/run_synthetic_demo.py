@@ -1,8 +1,8 @@
 """
-Runnable zero-dependency demonstration of `seg-vaf-loh` v0.3.0:
+Runnable demonstration of `seg-vaf-loh` v0.4.1 (requires numpy, pandas, and installed seg-vaf-loh):
   1. Exact algebraic recovery under a diploid background (B = 2, L = 1)
   2. Structural WGD/aneuploidy bias (w_seg - W = 2 - B) at B = 3 and B = 4
-  3. Exact recovery restored when optional external ploidy (`ploidy_col`) is supplied
+  3. Exact recovery restored when optional external baseline (`ploidy_col`) is supplied
 """
 import numpy as np
 import pandas as pd

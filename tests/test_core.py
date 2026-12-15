@@ -1,5 +1,6 @@
-"""Comprehensive unit, WGD-bias, ploidy-recovery, edge-case, and CLI tests for seg_vaf_loh (v0.3.0)."""
+"""Comprehensive unit, WGD-bias, ploidy-recovery, collision-guard, edge-case, and CLI tests for seg_vaf_loh (v0.4.1)."""
 
+import csv
 import math
 import os
 import tempfile
@@ -331,8 +332,59 @@ class TestSegVafLoh(unittest.TestCase):
         self.assertTrue(np.isnan(res.loc[1, "p_seg_ploidy"]))
         self.assertAlmostEqual(res.loc[1, "p_seg_ploidy_raw"], 3.0, places=6)
 
+    def test_generated_metric_column_alias_collisions_across_all_entrypoints(self):
+        """Explicitly named inputs colliding with generated metrics (e.g. ploidy_col='w_seg',
+        external_purity_col='wt_loss_sig') must raise by default and preserve input values when allow_overwrite=True."""
+        # 1) compute_wt_loss_metrics: ploidy_col='w_seg' (B=4, p_seg=0.4, R_seg=1.0, vaf=0.1 -> wt_loss_sig=0.1, w_seg=1.5 -> w_seg_ploidy=3.5)
+        df_b = pd.DataFrame([{"vaf": 0.10, "R_seg": 1.0, "p_seg": 0.40, "w_seg": 4.0}])
+        with self.assertRaises(ValueError):
+            compute_wt_loss_metrics(df_b, ploidy_col="w_seg")
+        res_b = compute_wt_loss_metrics(df_b, ploidy_col="w_seg", allow_overwrite=True)
+        self.assertAlmostEqual(res_b.loc[0, "w_seg_ploidy"], 3.50, places=6)
+
+        # 2) compute_wt_loss_metrics: external_purity_col='wt_loss_sig' (ext_p=0.50, R_seg=1.0, vaf=0.1 -> wt_loss_sig=0.1 -> w_ext=1.60)
+        df_e = pd.DataFrame([{"vaf": 0.10, "R_seg": 1.0, "wt_loss_sig": 0.50}])
+        with self.assertRaises(ValueError):
+            compute_wt_loss_metrics(df_e, external_purity_col="wt_loss_sig")
+        res_e = compute_wt_loss_metrics(df_e, external_purity_col="wt_loss_sig", allow_overwrite=True)
+        self.assertAlmostEqual(res_e.loc[0, "w_ext_purity"], 1.60, places=6)
+
+        # 3 & 4) score_dataframe: ploidy_col='w_seg' and external_purity_col='wt_loss_sig'
+        s_rows, t_base = _make_synthetic_genome("AL1", 0.40, 1, 1, bg_copies=2, loss_step_copies=1)
+        # Override vaf to 0.10 at R=1.0 so wt_loss_sig=0.10, p_seg=0.40, w_seg=1.50
+        t_pl = dict(t_base, vaf=0.10, w_seg=4.0)
+        with self.assertRaises(ValueError):
+            score_dataframe(pd.DataFrame([t_pl]), pd.DataFrame(s_rows), ploidy_col="w_seg")
+        res_sd_pl = score_dataframe(pd.DataFrame([t_pl]), pd.DataFrame(s_rows), ploidy_col="w_seg", allow_overwrite=True)
+        self.assertAlmostEqual(res_sd_pl.loc[0, "w_seg_ploidy"], 3.50, places=6)
+
+        t_ex = dict(t_base, vaf=0.10, wt_loss_sig=0.50)
+        with self.assertRaises(ValueError):
+            score_dataframe(pd.DataFrame([t_ex]), pd.DataFrame(s_rows), external_purity_col="wt_loss_sig")
+        res_sd_ex = score_dataframe(pd.DataFrame([t_ex]), pd.DataFrame(s_rows), external_purity_col="wt_loss_sig", allow_overwrite=True)
+        self.assertAlmostEqual(res_sd_ex.loc[0, "w_ext_purity"], 1.60, places=6)
+
+        # 5 & 6) infer_loh_from_files: ploidy_col='w_seg' and external_purity_col='wt_loss_sig'
+        with tempfile.TemporaryDirectory() as tmp:
+            seg_p = os.path.join(tmp, "alias.seg")
+            pd.DataFrame(s_rows).to_csv(seg_p, sep="\t", index=False)
+
+            pl_p = os.path.join(tmp, "pl.tsv")
+            pd.DataFrame([t_pl]).to_csv(pl_p, sep="\t", index=False)
+            with self.assertRaises(ValueError):
+                infer_loh_from_files(seg_p, pl_p, ploidy_col="w_seg")
+            res_f_pl = infer_loh_from_files(seg_p, pl_p, ploidy_col="w_seg", allow_overwrite=True)
+            self.assertAlmostEqual(res_f_pl.loc[0, "w_seg_ploidy"], 3.50, places=6)
+
+            ex_p = os.path.join(tmp, "ex.tsv")
+            pd.DataFrame([t_ex]).to_csv(ex_p, sep="\t", index=False)
+            with self.assertRaises(ValueError):
+                infer_loh_from_files(seg_p, ex_p, external_purity_col="wt_loss_sig")
+            res_f_ex = infer_loh_from_files(seg_p, ex_p, external_purity_col="wt_loss_sig", allow_overwrite=True)
+            self.assertAlmostEqual(res_f_ex.loc[0, "w_ext_purity"], 1.60, places=6)
+
     def test_all_shipped_benchmark_csvs_parse_cleanly(self):
-        """Every CSV under benchmarks/ must parse cleanly with uniform column counts."""
+        """Every CSV under benchmarks/ must have strict uniform row widths via csv.reader and valid pandas schema."""
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         bench_dir = os.path.join(repo_root, "benchmarks")
         csv_paths = []
@@ -342,9 +394,15 @@ class TestSegVafLoh(unittest.TestCase):
                     csv_paths.append(os.path.join(root, fn))
         self.assertGreater(len(csv_paths), 0)
         for p in csv_paths:
+            with open(p, "r", encoding="utf-8", newline="") as fh:
+                rows = list(csv.reader(fh))
+            self.assertGreater(len(rows), 1, msg=f"Empty CSV: {p}")
+            expected_width = len(rows[0])
+            self.assertGreater(expected_width, 2, msg=f"Bad header width in {p}")
+            for line_no, r in enumerate(rows[1:], start=2):
+                self.assertEqual(len(r), expected_width, msg=f"Ragged row {line_no} in {p}: {len(r)} != {expected_width}")
             df = pd.read_csv(p)
-            self.assertGreater(len(df), 0, msg=f"Empty CSV: {p}")
-            self.assertGreater(len(df.columns), 2, msg=f"Bad schema: {p}")
+            self.assertEqual(len(df.columns), expected_width, msg=f"Pandas width mismatch: {p}")
 
 
 if __name__ == "__main__":

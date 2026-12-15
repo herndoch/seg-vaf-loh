@@ -342,12 +342,18 @@ def compute_wt_loss_metrics(
     w_thresh: float = 0.50,
     boundary_tol: float = 1e-12,
     extreme_r_threshold: float = 10.0,
+    allow_overwrite: bool = False,
 ) -> pd.DataFrame:
     """Compute primary ranking score `wt_loss_sig` and conditional heuristics `w_seg` / `w_seg_ploidy`.
 
     Notes
     -----
     - Validates requested `vaf_col`, `r_col`, `ploidy_col`, and `external_purity_col` upfront.
+    - Rejects collisions between existing input columns (including explicitly named source
+      columns such as `ploidy_col="w_seg"` or `external_purity_col="wt_loss_sig"`) and
+      generated metric outputs unless `allow_overwrite=True`.
+    - Snapshots all caller-supplied input arrays before writing any generated column, so
+      even with `allow_overwrite=True` inputs are never silently clobbered before use.
     - Rejects non-finite (`+inf`/`-inf`), mixed-unit, or out-of-range values in `external_purity_col`.
     - When `ploidy_col` is supplied, outputs both masked physical purity `p_seg_ploidy`,
       unmasked analytical inverse `p_seg_ploidy_raw`, and `p_seg_ploidy_status`.
@@ -362,11 +368,40 @@ def compute_wt_loss_metrics(
     if external_purity_col is not None and external_purity_col not in out.columns:
         raise ValueError(f"external_purity_col {external_purity_col!r} not found in dataframe.")
 
+    # Determine exact metric columns to be generated and reject collisions upfront
+    has_purity_col = purity_col in out.columns
+    cols_to_write = {"wt_loss_sig", "extreme_r_flag"}
+    if has_purity_col:
+        cols_to_write.update({"w_seg", "est_mutant_copies_diploid_ref", "exploratory_wseg_flag"})
+    if ploidy_col is not None:
+        cols_to_write.update({
+            "p_seg_ploidy", "p_seg_ploidy_raw", "p_seg_ploidy_status",
+            "w_seg_ploidy", "exploratory_wseg_ploidy_flag",
+        })
+    if external_purity_col is not None:
+        cols_to_write.update({"w_ext_purity", "exploratory_wext_flag"})
+
+    if not allow_overwrite:
+        collisions = sorted(cols_to_write.intersection(out.columns))
+        if collisions:
+            raise ValueError(
+                f"Input dataframe contains columns colliding with generated metric outputs: "
+                f"{collisions}. Rename those columns or pass allow_overwrite=True."
+            )
+
+    # Snapshot ALL caller-specified input columns BEFORE writing any generated outputs
     vaf_raw = pd.to_numeric(out[vaf_col], errors="coerce").to_numpy(float)
+    r_raw = pd.to_numeric(out[r_col], errors="coerce").to_numpy(float)
+    p_raw = pd.to_numeric(out[purity_col], errors="coerce").to_numpy(float) if has_purity_col else None
+    b_raw = pd.to_numeric(out[ploidy_col], errors="coerce").to_numpy(float) if ploidy_col is not None else None
+    p_ext_raw = (
+        pd.to_numeric(out[external_purity_col], errors="coerce").to_numpy(float)
+        if external_purity_col is not None
+        else None
+    )
+
     valid_vaf = np.isfinite(vaf_raw) & (vaf_raw >= 0.0) & (vaf_raw <= 1.0)
     vaf = np.where(valid_vaf, vaf_raw, np.nan)
-
-    r_raw = pd.to_numeric(out[r_col], errors="coerce").to_numpy(float)
     r_seg = np.where(np.isfinite(r_raw) & (r_raw > 0.0), r_raw, np.nan)
 
     # Primary portable ranking score (does not require a deletion step)
@@ -377,8 +412,7 @@ def compute_wt_loss_metrics(
     )
 
     # Conditional diploid-referenced heuristic score (defined only when p_seg exists)
-    if purity_col in out.columns:
-        p_raw = pd.to_numeric(out[purity_col], errors="coerce").to_numpy(float)
+    if has_purity_col and p_raw is not None:
         p_seg = np.where(np.isfinite(p_raw) & (p_raw > 0.0), p_raw, np.nan)
         with np.errstate(divide="ignore", invalid="ignore"):
             w_seg = 2.0 - 2.0 * wt_loss_sig / p_seg
@@ -390,8 +424,7 @@ def compute_wt_loss_metrics(
         )
 
         # Optional unit-step general-ploidy adjustment when autosomal baseline B is supplied
-        if ploidy_col is not None:
-            b_raw = pd.to_numeric(out[ploidy_col], errors="coerce").to_numpy(float)
+        if ploidy_col is not None and b_raw is not None:
             b_val = np.where(np.isfinite(b_raw) & (b_raw >= 1.0), b_raw, np.nan)
             w_seg_ploidy = w_seg + (b_val - 2.0)
             denom = 1.0 - 0.5 * (b_val - 2.0) * p_seg
@@ -434,10 +467,9 @@ def compute_wt_loss_metrics(
         out["w_seg_ploidy"] = np.nan
         out["exploratory_wseg_ploidy_flag"] = np.nan
 
-    if external_purity_col is not None:
+    if external_purity_col is not None and p_ext_raw is not None:
         if external_purity_scale not in ("fraction", "percent"):
             raise ValueError("external_purity_scale must be 'fraction' or 'percent'.")
-        p_ext_raw = pd.to_numeric(out[external_purity_col], errors="coerce").to_numpy(float)
         if np.any(np.isinf(p_ext_raw)):
             raise ValueError(
                 f"external_purity_col {external_purity_col!r} contains non-finite (+/-inf) values."
@@ -583,6 +615,7 @@ def score_dataframe(
         external_purity_col=external_purity_col,
         external_purity_scale=external_purity_scale,
         w_thresh=w_thresh,
+        allow_overwrite=allow_overwrite,
     )
 
 
@@ -658,6 +691,7 @@ def infer_loh_from_files(
         ploidy_col=ploidy_col,
         external_purity_col=external_purity_col,
         external_purity_scale=external_purity_scale,
+        allow_overwrite=allow_overwrite,
     )
     if output_path is not None:
         sep_out = "," if output_path.lower().endswith(".csv") else "\t"

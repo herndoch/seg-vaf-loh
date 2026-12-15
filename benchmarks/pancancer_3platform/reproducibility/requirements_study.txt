@@ -1,0 +1,12 @@
+# Exact Python environment used for the 10,428-patient pan-cancer audit
+# Core seg-vaf-loh package requires only Python >=3.10, numpy>=1.22, pandas>=1.5.
+# Full study reconstruction (ML baselines, exact CIs, figures, parquet I/O) used:
+# Python 3.13.15
+seg-vaf-loh==0.4.1
+numpy==2.5.3
+pandas==3.0.6
+scipy==1.18.1
+scikit-learn==1.10.0
+matplotlib==3.11.2
+pyarrow==26.0.0
+requests>=2.31.0
