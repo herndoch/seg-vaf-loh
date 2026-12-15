@@ -1,0 +1,21 @@
+cohort,subset,ground_truth_caller,method,n_eval,n_loh,roc_auc,ci95_lo,ci95_hi,pr_auc,sens_pct,spec_pct,notes
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Naive_discrete_CNA_or_VAF55,2543,494,0.574,0.559,0.590,0.319,16.6,98.3,Baseline discrete CNA<0 or CNA=0 & VAF>=0.55
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Raw_Driver_VAF_ge035,2543,494,0.713,0.688,0.736,0.355,42.5,81.2,Unadjusted mutation VAF
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Panel_Q75_Anchor_NO_seg,2453,487,0.657,0.633,0.680,0.275,56.9,65.7,Targeted panel anchor without .seg
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Seg_log2_alone_le_neg015,2518,487,0.655,0.624,0.686,0.471,16.2,99.7,Continuous .seg log2 alone (misses CN-LOH)
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,wt_loss_sig_zero_purity,2518,487,0.849,,,0.612,,,1 - R_seg*(1-VAF); 100% coverage & germline-immune
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,w_seg_loss_step_only_le050,1880,416,0.883,0.865,0.901,0.705,83.9,78.8,Zero-training frozen w_seg <= 0.50 (germline-immune)
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,w_hat_seg_plus_panel_SNV,1880,413,0.821,0.800,0.841,0.515,55.9,84.9,Degraded relative to .seg-only in low-TMB tumors
+MSK-IMPACT_FFPE,2_copy_ONLY_CNLOH_vs_1to1,FACETS_germline_BAF,w_hat_combined_le050,1155,154,0.878,,,,73.4,86.9,Separates 2:0 CN-LOH from 1:1 balanced diploid
+MSK-IMPACT_FFPE,3plus_copy_ONLY_LOH_vs_ret,FACETS_germline_BAF,w_hat_combined_le050,913,202,0.881,,,,82.2,81.0,Separates >=3:0 gained-LOH from >=3:1+ (vs Raw VAF 0.757)
+MSK-IMPACT_FFPE,Assay_IMPACT341,FACETS_germline_BAF,w_hat_combined_le050,95,27,0.914,,,,81.5,88.2,Zero-retraining stability across assay versions
+MSK-IMPACT_FFPE,Assay_IMPACT410,FACETS_germline_BAF,w_hat_combined_le050,481,103,0.828,,,,67.0,84.9,Zero-retraining stability across assay versions
+MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_germline_BAF,w_hat_combined_le050,1441,294,0.870,,,,74.8,83.5,Zero-retraining stability across assay versions
+MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_germline_BAF,w_hat_combined_le050,276,46,0.878,,,,76.1,81.3,Zero-retraining stability across assay versions
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Naive_discrete_CNA_or_VAF55,526,39,0.537,0.499,0.585,0.270,7.7,99.8,Independent GATK4 CNV .seg + IMPACT468 panel footprint
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Raw_Driver_VAF_ge035,526,39,0.764,0.701,0.824,0.175,43.6,86.4,Unadjusted mutation VAF
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Panel_Q75_Anchor_NO_seg,508,39,0.655,0.577,0.733,0.109,64.1,58.0,IMPACT468 panel anchor without .seg
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Seg_log2_alone_le_neg015,526,39,0.736,0.631,0.837,0.434,33.3,99.0,GATK4 .seg log2 alone
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,wt_loss_sig_zero_purity,526,39,0.895,,,,76.9,89.3,1 - R_seg*(1-VAF); 100% coverage & germline-immune
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,w_seg_loss_step_only_le050,455,38,0.892,0.821,0.949,0.523,81.6,86.3,Zero-training frozen w_seg <= 0.50 (germline-immune)
+NCI_GDC_ALCH_CPTAC3,Tumor_Only_S1_Stress_Test,ascatNgs_germline_BAF,w_hat_S1_stripped_plus_seg,523,39,0.904,0.837,0.959,0.494,79.5,91.7,Recovers from synthetic tumor-only germline spike (unstripped sens 12.8%)

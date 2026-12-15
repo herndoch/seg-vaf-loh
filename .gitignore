@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+# Guard against accidentally committing raw patient/controlled genomic data
+*.seg
+*.maf
+*.bam
+*.cram
+*.vcf
+*.vcf.gz
+*.parquet

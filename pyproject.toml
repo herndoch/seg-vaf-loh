@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seg-vaf-loh"
+version = "0.1.0"
+description = "BAF-free, BAM-free locus-level loss of heterozygosity (LOH) inference from summary clinical .seg and MAF files."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Charles Herndon"}
+]
+keywords = ["cancer-genomics", "LOH", "copy-number", "targeted-sequencing", "cBioPortal", "AACR-GENIE", "molecular-pathology"]
+dependencies = [
+    "numpy>=1.22",
+    "pandas>=1.5",
+]
+
+[project.scripts]
+seg-vaf-loh = "seg_vaf_loh.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
