@@ -1,54 +1,58 @@
 # seg-vaf-loh
 
-**BAF-free, BAM-free locus-level Loss of Heterozygosity (LOH) inference from summary clinical `.seg` and MAF tables.**
+**Exploratory summary-data LOH ranking scores from continuous clinical `.seg` and somatic VAF tables (without raw BAM or explicit BAF inputs).**
 
 ![seg-vaf-loh Graphical Abstract](docs/seg_vaf_loh_graphical_abstract.png)
 
-Public cancer genomic portals (e.g., cBioPortal, AACR Project GENIE) and routine clinical sequencing exports typically omit raw BAM alignments, germline heterozygous SNP B-allele frequency (BAF) tracks, and tumor purity estimates—providing only somatic mutation VAFs and total copy-number segments (`.seg`). Discrete copy-number calls (`CNA = 0`) routinely conceal copy-neutral LOH (`2:0`), hemizygous loss (`1:0`), and gained-LOH (`≥3:0`).
-
-`seg-vaf-loh` implements two **zero-training, germline-SNP–immune** physics estimators that recover driver-locus LOH—including copy-neutral LOH and gained-LOH—directly from summary `.seg` + somatic VAF files without matched normals, BAMs, or BAFs.
+> **Scope & Intended Use (`v0.2.0`):** `seg-vaf-loh` is an **exploratory ranking utility** for prioritizing driver-locus allele-specific LOH enrichment in summary clinical datasets (e.g., cBioPortal, AACR Project GENIE) where raw BAM alignments and explicit BAF tracks are absent. It is **not** a definitive single-patient LOH caller, **not** an absolute wild-type copy-number estimator in aneuploid/whole-genome–doubled (WGD) tumors, and **not** a calibrated cohort LOH prevalence estimator. See [Limitations & Structural Failure Modes](#limitations--structural-failure-modes) and [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Mathematical Basis
+## Mathematical Basis & General Ploidy Bias
 
-For a clonal somatic variant in a tumor of purity $p$ admixed with diploid normal cells (copy number $2$), with local tumor total copy number $C_T = M + W$ ($M$ mutant copies, $W$ wild-type copies), the diploid-recentered segment copy ratio $R_{\text{seg}} = 2^{\Delta \log_2}$ and observed somatic VAF satisfy:
+Let $p$ be tumor cellular purity, $C = M + W$ be local tumor total copy number (mutant $M$, wild-type $W$), $B$ be the effective autosomal median tumor copy number (normalization baseline), $L$ be the copy number of the selected deletion step, and $D(x) = 2(1 - p) + px$ be the mixed tumor–normal dosage. Under an idealized clonal mixture model, the autosomal-median–recentered copy ratio $R_{\text{seg}} = D(C) / D(B)$ and somatic $\text{VAF} = pM / D(C)$ satisfy:
 
-$$R_{\text{seg}} = \frac{p C_T + 2(1 - p)}{2}, \qquad \text{VAF} = \frac{p M}{p C_T + 2(1 - p)} = \frac{p M}{2 R_{\text{seg}}}$$
+$$\text{wt\_loss\_sig} \;=\; 1 - R_{\text{seg}}(1 - \text{VAF}) \;=\; \frac{p(B - W)}{D(B)}$$
 
-Multiplying $R_{\text{seg}}$ by the reference allele fraction $(1 - \text{VAF})$ cancels total copy number $C_T$ and mutant copy number $M$ identically:
+Total copy number $C$ and mutant copies $M$ cancel identically—requiring **only** the target variant VAF and continuous `.seg` file (no non-target panel SNVs).
 
-$$R_{\text{seg}}(1 - \text{VAF}) = \frac{p W + 2(1 - p)}{2} = 1 - p\!\left(1 - \frac{W}{2}\right)$$
+1. **Primary Portable Ranking Score (`wt_loss_sig`):**
+   - Under a strictly **diploid baseline** ($B = 2,\, D(B) = 2$), $\text{wt\_loss\_sig} = p(1 - W/2)$ ($+p$ for LOH $W = 0$; $+0.5p$ for $W = 1$; $0$ for $W = 2$).
+   - Defined for every sample with a valid covering segment (~99% of segmented tumors), without requiring a genome-wide deletion step. No universal binary cutoff is imposed.
 
-This yields two closed-form statistics requiring **no BAF tracks and no non-target panel SNVs**:
-
-1. **Zero-purity wild-type loss signal (`wt_loss_sig`)** — 100% sample coverage whenever `.seg` exists:
-   $$\text{wt\_loss\_sig} = 1 - R_{\text{seg}}(1 - \text{VAF}) = p\!\left(1 - \frac{W}{2}\right)$$
-   - **True LOH ($W = 0$: `1:0`, `2:0` CN-LOH, `≥3:0` gained-LOH):** $\text{wt\_loss\_sig} = +p$
-   - **Retained 1 wild-type copy ($W = 1$: `1:1`, `2:1`, `≥3:1`):** $\text{wt\_loss\_sig} = +0.5p$
-   - **Retained 2 wild-type copies ($W = 2$: `2:2` WGD):** $\text{wt\_loss\_sig} = 0$
-
-2. **Estimated remaining wild-type copy number (`w_seg`)** — using genome-wide hemizygous deletion steps ($\ge 5\text{ Mb}$, $-0.75 \le \Delta\log_2 \le -0.15$) in the same `.seg` file to estimate tumor purity $p_{\text{seg}} = \text{clip}\!\left(2(1 - 2^{\Delta\log_{2,\text{loss}}}),\, 0.12,\, 0.90\right)$:
-   $$w_{\text{seg}} = 2 - \frac{2 \cdot \text{wt\_loss\_sig}}{p_{\text{seg}}}$$
-   A pre-frozen threshold of **`w_seg <= 0.50`** (midway between $W = 0$ and $W = 1$) calls probable locus LOH.
-
-*(An optional `strip_germline_band()` utility is also provided for S1 heterozygous/homozygous VAF-band filtering of tumor-only panel anchors; however, empirical validation shows `.seg`-only `wt_loss_sig` and `w_seg` outperform panel-SNV purity denominators—especially in low-TMB tumors.)*
+2. **Conditional Diploid-Referenced Heuristic (`w_seg`):**
+   - For tumors with $\ge 5\text{ Mb}$ downward segments ($-0.75 \le \Delta\log_2 \le -0.15$; intrinsic implied range $p_{\text{seg}} \in [0.198, 0.811]$):
+     $$p_{\text{seg}} = 2(1 - 2^{\Delta\log_{2,\text{loss}}}) = \frac{2p(B - L)}{D(B)}, \qquad w_{\text{seg}} = 2 - \frac{2 \cdot \text{wt\_loss\_sig}}{p_{\text{seg}}} = 2 - \frac{B - W}{B - L}$$
+   - **Exact Structural Bias Under Aneuploidy / WGD:** For a single-copy downward step ($L = B - 1$),
+     $$w_{\text{seg}} - W \;=\; 2 - B$$
+     A triploid baseline ($B = 3$) underestimates $W$ by exactly $1$ copy and a tetraploid baseline ($B = 4$) underestimates $W$ by exactly $2$ copies—even at infinite sequencing depth. Accordingly, `w_seg` retains strong *within-cohort ranking discrimination* (ROC AUC `0.917` in WGD MSK tumors) but exhibits large absolute downward bias and elevated false-positive rates (`30.7%` in WGD; `40.0%` at ploidy $\ge 3.5$) at the exploratory threshold `w_seg <= 0.50`.
 
 ---
 
-## Held-Out Germline-BAF Validation (`N = 3,044` Real Tumors, Zero Retraining)
+## Independently Audited Benchmarks (`N = 3,044` NSCLC Tumors, Zero Retraining)
 
-Both estimators were evaluated strictly out-of-sample (frozen equations, zero retraining, zero BAF/BAM inputs) against held-out paired tumor–normal allele-specific ground truth across two independent public NSCLC benchmarks (`benchmarks/benchmark_summary_zero_phi.csv`):
+All metrics below are independently reconciled, tie-corrected evaluations against allele-specific caller-defined LOH (`nMinor == 0`; `benchmarks/benchmark_summary_zero_phi.csv`).
 
-| Held-Out Validation Cohort | Ground Truth | Naive (`CNA<0` / `VAF≥0.55`) | Raw VAF | Panel Anchor (No `.seg`) | `.seg log₂` Alone | **`wt_loss_sig`** *(zero purity)* | **`w_seg <= 0.50`** *(`.seg` loss-step)* |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **Real Clinical FFPE Targeted Panels** (`MSK-IMPACT` `data_cna_hg19.seg` + MAF; `N = 2,518`, `487` LOH across 3 drivers) | `FACETS` (`nMinor = 0`) | 0.574 | 0.713 | 0.657 | 0.655 | **0.849** (`n=2,518`) | **0.883** (`n=1,880`; PR `0.705`, Sens `83.9%`, Spec `78.8%`) |
-| **Independent WES/WGS** (`NCI GDC ALCHEMIST + CPTAC-3` `GATK4 CNV` `.seg` + `IMPACT468` footprint; `N = 526`, `39` LOH) | `ascatNgs` (`nMinor = 0`) | 0.537 | 0.764 | 0.655 | 0.736 | **0.895** (`n=526`) | **0.892** (`n=455`; PR `0.523`, Sens `81.6%`, Spec `86.3%`) |
+### Primary Cohort Discrimination
 
-Key clinical-panel audit findings:
-- **Resolves concealed `CNA = 0` states:** Separates true **2-copy CN-LOH (`2:0`) vs. balanced diploid (`1:1`)** at **ROC AUC 0.878** (`n = 1,155` FFPE) and **≥3-copy gained-LOH vs. wild-type–retaining gain** at **ROC AUC 0.881** (`n = 913`, vs. raw VAF `0.757`).
-- **Stable across clinical panel generations (zero retraining):** `MSK-IMPACT341` **0.914**, `410` **0.828**, `468` **0.870**, `505` **0.878**.
-- **Why `.seg`-only beats panel-SNV purity anchors:** In low-TMB tumors, panel SNV quantiles underestimate tumor purity and inflate false-positive LOH calls (dropping FFPE AUC from `0.883` to `0.821` overall, and severely degrading low-TMB driver cohorts). Using `.seg`-only `wt_loss_sig` / `w_seg` avoids both low-TMB anchor bias and tumor-only germline SNP contamination.
+| Cohort (Reference Caller) | Naive (`CNA<0` / `VAF≥0.55`) | Raw VAF | Panel Q75 (No `.seg`) | `.seg Δlog₂` Alone | **`wt_loss_sig` (Primary)** | **`w_seg` (Conditional)** |
+|---|---:|---:|---:|---:|---:|---:|
+| **MSK-IMPACT FFPE** (`FACETS`; `N = 2,518`, `487` LOH) | AUC `0.574` (AP `0.278`) | `0.713` (`0.355`) | `0.657` (`0.275`) | `0.655` (`0.471`) | **AUC `0.849`** (`0.830–0.868`; AP **`0.621`**) | **AUC `0.883`** (`n=1,880`; `0.864–0.901`; AP **`0.705`**) |
+| **NCI GDC WES/WGS** (`ascatNgs`; `N = 526` case join, `39` LOH) | AUC `0.537` (AP `0.126`) | `0.764` (`0.175`) | `0.655` (`0.109`) | `0.736` (`0.434`) | **AUC `0.895`** (`0.822–0.952`; AP **`0.540`**) | **AUC `0.892`** (`n=455`; `0.814–0.949`; AP **`0.523`**) |
+| **NCI GDC Exact Aliquot Triples** (`N = 519`, `39` LOH; removes 7 mismatched aliquots) | — | — | — | — | **AUC `0.897`** (AP **`0.600`**) | **AUC `0.894`** (`n=448`; AP **`0.584`**) |
+
+### Key Audited Findings & Heterogeneity
+- **Same-patient incremental value of `w_seg` over `wt_loss_sig`:** Demonstrated in MSK (`n = 1,880`: `0.883` vs. `0.848`, $\Delta = +0.035$, 95% CI `+0.024` to `+0.047`), **not** demonstrated in GDC (`n = 455`: `0.892` vs. `0.896`, $\Delta = -0.004$, 95% CI `-0.021` to `+0.013`). In the `638` step-absent quiet MSK genomes where `w_seg` is undefined, `wt_loss_sig` maintains `AUC 0.844`.
+- **Per-driver performance & GDC heterogeneity:**
+  - **MSK FFPE (`wt_loss_sig` / `w_seg`):** *MET*ex14 (`n=113/71`) `0.861 / 0.814` (AP `0.918 / 0.926`); *KRAS* (`n=1,464/1,029`) `0.834 / 0.857`; *EGFR* (`n=941/780`) `0.824 / 0.859`.
+  - **NCI GDC (`wt_loss_sig` / `w_seg`):** *KRAS* (`n=250/199`, `28/39` LOH) `0.947 / 0.934`; *MET*ex14 (`n=13/12`, `5` LOH) `0.600 / 0.686` (very wide CI); *EGFR* (`n=263/244`, `6` LOH) `0.651 / 0.675`. Pooled GDC metrics are driven primarily by *KRAS* and do not constitute robust standalone *MET*-specific validation.
+- **Exact copy-state & panel-generation metrics (for the shipped estimators):**
+  - **FACETS 2-copy (`2:0` vs. `1:1`):** `wt_loss_sig` `0.896` (`n=1,152`, `176` LOH); `w_seg` `0.916` (`n=702`, `147` LOH; `0.916` restricted strictly to discrete `CNA = 0`).
+  - **FACETS $\ge 3$-copy (`≥3:0` vs. `≥3:1+`):** `wt_loss_sig` `0.861` (`n=1,233`, `178` LOH); `w_seg` `0.900` (`n=1,065`, `156` LOH; `0.891` inside `CNA = 0`).
+  - **MSK-IMPACT versions (`wt_loss_sig` / `w_seg`):** `IMPACT341` `0.826 / 0.906`; `IMPACT410` `0.852 / 0.856`; `IMPACT468` `0.849 / 0.892`; `IMPACT505` `0.850 / 0.875`.
+- **Exploratory threshold `w_seg <= 0.50` is uncalibrated:**
+  - **MSK (`n = 1,880`):** Sens `83.9%`, Spec `78.8%`, PPV `52.9%`, NPV `94.5%`; called prevalence `35.1%` vs. reference `22.1%` (**`+12.98 pp` overestimate**).
+  - **GDC (`n = 455`):** Sens `81.6%`, Spec `86.3%`, PPV `35.2%` (**`64.8%` false discovery proportion**), NPV `98.1%`; called prevalence `19.3%` vs. reference `8.4%` (**`+10.99 pp` overestimate**). Cross-cohort logistic probability calibration does not transport (`MSK → GDC` intercept `-0.79`; `GDC → MSK` intercept `+0.95`).
 
 ---
 
@@ -58,17 +62,16 @@ Key clinical-panel audit findings:
 pip install git+https://github.com/herndoch/seg-vaf-loh.git
 ```
 
-### Command Line (Streams Large `.seg` Files)
+### Command Line (Supports Native GENIE, cBioPortal, and GDC `.seg` Headers)
 
 ```bash
 seg-vaf-loh \
   --seg data_cna_hg19.seg \
   --targets driver_mutations.tsv \
-  --out driver_loh_scored.tsv \
-  --w-thresh 0.50
+  --out driver_loh_scored.tsv
 ```
 
-`--targets` accepts standard cBioPortal/GENIE MAF column names (`Tumor_Sample_Barcode`, `Chromosome`, `Start_Position`, `vaf` or `t_alt_count` + `t_depth`/`t_ref_count`) as well as canonical `sample_id`, `chrom`, `pos`, `vaf`. Ensure `--seg` and `--targets` use the same genome build (`hg19` or `hg38`).
+`--targets` accepts canonical (`sample_id`, `chrom`, `pos`, `vaf`) or cBioPortal/GENIE/GDC MAF headers (`Tumor_Sample_Barcode`, `Chromosome`, `Start_Position`, `t_alt_count` + `t_depth`/`t_ref_count` with row-wise fallback). Ensure `--seg` and `--targets` share the same genome build (`hg19` or `hg38`).
 
 ### Python API
 
@@ -79,21 +82,23 @@ from seg_vaf_loh import extract_seg_features, compute_wt_loss_metrics
 seg_df = pd.read_csv("data_cna_hg19.seg", sep="\t")
 targets_df = pd.read_csv("driver_mutations.tsv", sep="\t")
 
-features = extract_seg_features(seg_df, targets_df)
-scored = compute_wt_loss_metrics(features, w_thresh=0.50)
+features = extract_seg_features(seg_df, targets_df, overlap_policy="narrowest")
+scored = compute_wt_loss_metrics(features)
 
-print(scored[["sample_id", "R_seg", "p_seg", "wt_loss_sig", "w_seg", "loh_call_wseg"]].head())
+# Primary portable ranking score: wt_loss_sig
+# Conditional diploid-referenced heuristic: w_seg (defined when p_seg_defined == True)
+print(scored[["sample_id", "R_seg", "wt_loss_sig", "p_seg", "w_seg", "exploratory_wseg_flag"]].head())
 ```
 
 ---
 
-## Limitations & Appropriate Use
+## Limitations & Structural Failure Modes
 
-- **Requires continuous `.seg` files:** Without continuous segment log₂ ratios, targeted-panel VAF inference plateaus around `AUC ~0.65` because `2:1` gains mimic `2:0` CN-LOH.
-- **Low tumor purity (`<20–25%`):** Normal cell dilution shrinks `wt_loss_sig` toward zero and increases estimator variance (`low_purity_flag = True`).
-- **Assumes clonal variants (`CCF ≈ 1`):** Subclonal mutations violate $M \ge 1$ and yield false-negative LOH calls.
-- **Unphased DNA:** Summary `.seg` + VAF inference cannot physically phase the mutation onto the retained homolog; when raw BAMs and germline SNPs are available, use allele-specific callers (`FACETS`, `ASCAT`, `Sequenza`, or `PureCN`) directly.
-- **Validation scope:** Current held-out validation covers canonical NSCLC driver loci (*MET*ex14, *KRAS*, *EGFR*); pan-cancer tumor-suppressor benchmarking is planned future work.
+1. **Aneuploidy / WGD bias (`w_seg - W = 2 - B`):** `p_seg` systematically underestimates purity (`-5.6 pp` non-WGD to `-11.3 pp` WGD in MSK; `-20.6` to `-24.4 pp` in GDC), and `w_seg <= 0.50` FPR doubles in WGD tumors (`15.2% → 30.7%`; `40.0%` at ploidy $\ge 3.5$). Do not interpret `w_seg` as absolute wild-type copy number without independent ploidy information.
+2. **Low purity & subclonality:** Under default step bounds (`-0.75` to `-0.15`), `p_seg` has a mathematical floor of `0.1975` and is undefined in most low-purity tumors (`<20%`). Sensitivity drops from `87.3%` in clonal mutations to `59.1%` in subclonal mutations (`56.3%` at `CCF < 0.8`).
+3. **Not a prevalence estimator:** Uncalibrated cutoffs and Rogan–Gladen corrections fail across cohorts (e.g., MSK-derived Se/Sp applied to GDC yields `-3.04%` untruncated prevalence).
+4. **Upstream provenance & endpoint caveats:** Although `seg-vaf-loh` consumes no explicit BAF column, upstream segmentation workflows may incorporate allelic counts (e.g., GDC `GATK4 ModelSegments`), and GENIE MSK segments coincide with MSK-IMPACT 50K tracks. Furthermore, caller-defined `nMinor == 0` does not prove sequence-level wild-type absence (in `107/487` MSK LOH cases, mutations arose after homolog duplication with annotated mutant copies below total copies). When raw BAMs/BAFs are available, use `FACETS`, `ASCAT`, `Sequenza`, or `PureCN`.
+5. **Prior art:** The underlying purity/copy/VAF mixture framework builds on established methods including `ABSOLUTE`, `PureCN`, `SGZ`, and `LOHGIC`; `seg-vaf-loh` contributes a lightweight, zero-training summary-table implementation and benchmark.
 
 ---
 
@@ -106,4 +111,4 @@ python -m unittest discover -s tests -v
 ## License & Citation
 
 Released under the [MIT License](LICENSE).  
-If you use `seg-vaf-loh` in your research, please cite this repository (`https://github.com/herndoch/seg-vaf-loh`) and the companion manuscript in preparation (Herndon et al., UCSF, 2026).
+If you use `seg-vaf-loh`, please cite `https://github.com/herndoch/seg-vaf-loh` (v0.2.0, Herndon et al., UCSF, 2026).

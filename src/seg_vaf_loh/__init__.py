@@ -1,4 +1,4 @@
-"""BAF-free, BAM-free locus-level LOH inference from summary .seg and MAF files."""
+"""Exploratory summary-data LOH ranking scores from continuous .seg and somatic VAF tables."""
 
 from .core import (
     compute_wt_loss_metrics,
@@ -7,7 +7,7 @@ from .core import (
     strip_germline_band,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "extract_seg_features",
     "compute_wt_loss_metrics",

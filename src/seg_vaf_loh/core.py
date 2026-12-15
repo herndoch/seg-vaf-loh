@@ -1,43 +1,67 @@
 """
-Core physics-based estimators for BAF-free, BAM-free locus-level LOH inference
-from summary copy-number segment (.seg) and somatic mutation VAF tables.
+Core summary-data estimators for exploratory locus-level LOH ranking from
+continuous copy-number segment (.seg) and somatic mutation VAF tables
+(requiring no raw BAM or explicit BAF columns).
 
-Mathematical basis
-------------------
-For a tumor of cellular purity `p` admixed with diploid normal cells (copy number 2),
-with local tumor total copy number `C_T = M + W` (mutant copies `M`, wild-type copies `W`),
-recentered on the diploid autosomal baseline:
+Mathematical basis and ploidy limitations
+-----------------------------------------
+Let:
+  - p     = tumor cellular purity
+  - C     = M + W = local tumor total copy number (mutant M, wild-type W)
+  - B     = effective autosomal median tumor copy number (baseline; B = 2 in diploid)
+  - L     = copy number of the selected deletion step
+  - D(x)  = 2 * (1 - p) + p * x = mixed tumor-normal copy dosage
 
-    R_seg = 2^(seg_log2 - auto_med_log2) = [p * C_T + 2 * (1 - p)] / 2
-    VAF   = (p * M) / [p * C_T + 2 * (1 - p)] = (p * M) / (2 * R_seg)
+Under this idealized clonal mixture model, the autosomal-median-recentered
+segment copy ratio and somatic VAF satisfy:
 
-Multiplying R_seg by the reference (non-mutant) read fraction (1 - VAF) cancels C_T
-and M completely:
+    R_seg = D(C) / D(B),      VAF = (p * M) / D(C)
 
-    R_seg * (1 - VAF) = [p * W + 2 * (1 - p)] / 2 = 1 - p * (1 - W / 2)
+Multiplying R_seg by (1 - VAF) cancels C and M identically:
 
-Rearranging defines two zero-training, germline-SNP-immune LOH statistics:
+    wt_loss_sig = 1 - R_seg * (1 - VAF) = p * (B - W) / D(B)
 
-1. Zero-purity wild-type loss signal (`wt_loss_sig`):
-       wt_loss_sig = 1 - R_seg * (1 - VAF) = p * (1 - W / 2)
-   - LOH (W = 0: 1:0, 2:0 CN-LOH, >=3:0 gained-LOH)  =>  wt_loss_sig = +p
-   - Retained 1 WT copy (W = 1: 1:1, 2:1, >=3:1)     =>  wt_loss_sig = +0.5 * p
-   - Retained 2 WT copies (W = 2: 2:2 WGD, >=3:2)    =>  wt_loss_sig =  0.0
+In a strictly diploid baseline (B = 2, D(B) = 2), this reduces to:
+    wt_loss_sig = p * (1 - W / 2)
 
-2. Estimated remaining wild-type copy number (`w_seg`):
-   Using genome-wide hemizygous deletion segments (>=5 Mb, -0.75 <= dlog2 <= -0.15)
-   in the same .seg file to estimate purity `p_seg = clip(2 * (1 - 2^dlog2_loss), 0.12, 0.90)`:
-       w_seg = 2 - 2 * wt_loss_sig / p_seg
-   Pre-frozen LOH classification threshold: w_seg <= 0.50 (midway between W = 0 and W = 1).
+For the conditional secondary score `w_seg`, using >=5 Mb downward segments
+(-0.75 <= dlog2 <= -0.15) to compute the deletion-step heuristic:
+    p_seg = 2 * (1 - 2^dlog2_loss) = 2 * p * (B - L) / D(B)
+    w_seg = 2 - 2 * wt_loss_sig / p_seg = 2 - (B - W) / (B - L)
+
+CRITICAL PLOIDY BIAS (Whole-Genome Doubling / Aneuploidy):
+For a single-copy downward step (L = B - 1):
+    w_seg - W = 2 - B
+Thus a triploid baseline (B = 3) underestimates W by exactly 1 copy and a
+tetraploid baseline (B = 4) underestimates W by exactly 2 copies even at
+infinite depth. Consequently, `wt_loss_sig` should be treated as the primary
+portable ranking score, and `w_seg` as a conditional, diploid-referenced
+heuristic ranking score — NOT an absolute wild-type copy-number measurement
+or a calibrated cohort LOH prevalence estimator.
 """
 
 from __future__ import annotations
 
-from typing import Iterable, Optional, Sequence, Tuple
+from typing import Literal, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
 AUTOSOMES = {str(k) for k in range(1, 23)}
+
+_SEG_ALIASES = {
+    "ID": ["id", "gdc_aliquot", "sample", "sample_id", "tumor_sample_barcode"],
+    "chrom": ["chrom", "chromosome", "chr"],
+    "loc.start": ["loc.start", "start", "loc_start", "start_position"],
+    "loc.end": ["loc.end", "end", "loc_end", "end_position"],
+    "seg.mean": ["seg.mean", "segment_mean", "log2", "seg_mean"],
+}
+
+_TARGET_ALIASES = {
+    "sample_id": ["sample_id", "tumor_sample_barcode", "sample", "sid", "id"],
+    "chrom": ["chrom", "chromosome", "chr"],
+    "pos": ["pos", "start_position", "start", "position"],
+    "vaf": ["vaf", "t_vaf"],
+}
 
 
 def _normalize_chrom(series: pd.Series) -> pd.Series:
@@ -61,6 +85,20 @@ def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     return float(v_s[idx])
 
 
+def _resolve_columns(columns: Sequence[str], alias_map: dict[str, list[str]]) -> dict[str, str]:
+    """Case-insensitive mapping from existing dataframe column names -> canonical names."""
+    lower_to_orig = {c.lower().strip(): c for c in columns}
+    rename = {}
+    for canon, aliases in alias_map.items():
+        if canon in columns:
+            continue
+        for al in aliases:
+            if al in lower_to_orig:
+                rename[lower_to_orig[al]] = canon
+                break
+    return rename
+
+
 def extract_seg_features(
     seg_df: pd.DataFrame,
     targets_df: pd.DataFrame,
@@ -75,52 +113,54 @@ def extract_seg_features(
     target_pos_col: str = "pos",
     loss_step_bounds: Tuple[float, float] = (-0.75, -0.15),
     min_loss_seg_bp: float = 5e6,
-    purity_clip: Tuple[float, float] = (0.12, 0.90),
+    purity_clip: Optional[Tuple[float, float]] = None,
+    overlap_policy: Literal["narrowest", "nan", "error"] = "narrowest",
 ) -> pd.DataFrame:
-    """Extract recentered locus copy ratio `R_seg` and `.seg` loss-step purity `p_seg`.
+    """Extract recentered locus copy ratio `R_seg` and `.seg` loss-step heuristic `p_seg`.
 
-    Parameters
-    ----------
-    seg_df : pd.DataFrame
-        Standard CBS / cBioPortal / GENIE segment table.
-    targets_df : pd.DataFrame
-        One row per (sample, target somatic variant) containing sample ID, chromosome,
-        and genomic coordinate (matching the genome build of `seg_df`, e.g. hg19 or hg38).
-
-    Returns
-    -------
-    pd.DataFrame
-        Copy of `targets_df` augmented with `seg_auto_med`, `seg_dlog2`, `R_seg`,
-        `p_seg`, and `n_loss_segs`.
+    Notes
+    -----
+    - Under default `loss_step_bounds = (-0.75, -0.15)`, `p_seg = 2 * (1 - 2^dlog2_loss)`
+      has an intrinsic mathematical range of `[0.1975, 0.8108]`. `purity_clip` is
+      therefore `None` by default (optional if widening `loss_step_bounds`).
+    - Overlapping segments covering `target_pos_col` are handled deterministically
+      regardless of input row order via `overlap_policy` (`"narrowest"`, `"nan"`,
+      or `"error"`), and flagged in `overlapping_seg_flag`.
     """
+    if overlap_policy not in ("narrowest", "nan", "error"):
+        raise ValueError(f"Unsupported overlap_policy: {overlap_policy!r}")
+
+    seg_in = seg_df.rename(columns=_resolve_columns(seg_df.columns, _SEG_ALIASES))
+    tgt_in = targets_df.rename(columns=_resolve_columns(targets_df.columns, _TARGET_ALIASES))
+
     required_seg = {seg_id_col, seg_chrom_col, seg_start_col, seg_end_col, seg_mean_col}
-    missing_seg = required_seg - set(seg_df.columns)
+    missing_seg = required_seg - set(seg_in.columns)
     if missing_seg:
         raise ValueError(f"seg_df missing required columns: {sorted(missing_seg)}")
 
     required_tgt = {target_id_col, target_chrom_col, target_pos_col}
-    missing_tgt = required_tgt - set(targets_df.columns)
+    missing_tgt = required_tgt - set(tgt_in.columns)
     if missing_tgt:
         raise ValueError(f"targets_df missing required columns: {sorted(missing_tgt)}")
 
-    out = targets_df.copy()
+    out = tgt_in.copy()
     out["_norm_id"] = out[target_id_col].astype(str).str.strip()
     out["_norm_chrom"] = _normalize_chrom(out[target_chrom_col])
     out["_norm_pos"] = pd.to_numeric(out[target_pos_col], errors="coerce")
 
     target_ids = set(out["_norm_id"].dropna().unique())
-    seg = seg_df[seg_df[seg_id_col].astype(str).str.strip().isin(target_ids)].copy()
+    seg = seg_in[seg_in[seg_id_col].astype(str).str.strip().isin(target_ids)].copy()
     seg["_norm_id"] = seg[seg_id_col].astype(str).str.strip()
     seg["_norm_chrom"] = _normalize_chrom(seg[seg_chrom_col])
     seg["_start"] = pd.to_numeric(seg[seg_start_col], errors="coerce")
     seg["_end"] = pd.to_numeric(seg[seg_end_col], errors="coerce")
     seg["_mean"] = pd.to_numeric(seg[seg_mean_col], errors="coerce")
     seg = seg.dropna(subset=["_start", "_end", "_mean"])
+    seg = seg[seg["_end"] >= seg["_start"]].copy()
 
     sample_stats = {}
     seg_by_sample = {}
     lo_b, hi_b = loss_step_bounds
-    p_lo, p_hi = purity_clip
 
     for sid, grp in seg.groupby("_norm_id", sort=False):
         auto = grp[grp["_norm_chrom"].isin(AUTOSOMES)]
@@ -134,7 +174,9 @@ def extract_seg_features(
         n_loss = int(np.sum(loss_mask))
         if n_loss > 0:
             dseg_loss = _weighted_median(dseg[loss_mask], lengths[loss_mask])
-            p_seg = float(np.clip(2.0 * (1.0 - (2.0 ** dseg_loss)), p_lo, p_hi))
+            p_seg = float(2.0 * (1.0 - (2.0 ** dseg_loss)))
+            if purity_clip is not None:
+                p_seg = float(np.clip(p_seg, purity_clip[0], purity_clip[1]))
         else:
             p_seg = float("nan")
         sample_stats[sid] = (med_auto, p_seg, n_loss)
@@ -152,6 +194,7 @@ def extract_seg_features(
     p_segs = np.full(len(out), np.nan, dtype=float)
     n_losses = np.zeros(len(out), dtype=int)
     dlog2s = np.full(len(out), np.nan, dtype=float)
+    overlap_flags = np.zeros(len(out), dtype=bool)
 
     for idx, (sid, ch, pos) in enumerate(
         zip(out["_norm_id"], out["_norm_chrom"], out["_norm_pos"])
@@ -169,15 +212,30 @@ def extract_seg_features(
         if chr_data is None:
             continue
         starts, ends, means = chr_data
-        hit = np.where((starts <= pos) & (ends >= pos))[0]
-        if len(hit) > 0:
-            dlog2s[idx] = float(means[hit[0]]) - med_auto
+        hits = np.where((starts <= pos) & (ends >= pos))[0]
+        if len(hits) == 1:
+            dlog2s[idx] = float(means[hits[0]]) - med_auto
+        elif len(hits) > 1:
+            overlap_flags[idx] = True
+            if overlap_policy == "error":
+                raise ValueError(f"Overlapping segments at {sid} chr{ch}:{int(pos)} ({len(hits)} segments)")
+            elif overlap_policy == "nan":
+                dlog2s[idx] = float("nan")
+            else:
+                # Deterministic, order-independent tie-break: narrowest covering span, then median seg.mean
+                spans = ends[hits] - starts[hits]
+                min_span = np.min(spans)
+                best = hits[spans == min_span]
+                chosen_mean = float(np.median(means[best]))
+                dlog2s[idx] = chosen_mean - med_auto
 
     out["seg_auto_med"] = auto_meds
     out["seg_dlog2"] = dlog2s
     out["R_seg"] = np.power(2.0, dlog2s)
     out["p_seg"] = p_segs
+    out["p_seg_defined"] = np.isfinite(p_segs)
     out["n_loss_segs"] = n_losses
+    out["overlapping_seg_flag"] = overlap_flags
     return out.drop(columns=["_norm_id", "_norm_chrom", "_norm_pos"])
 
 
@@ -188,53 +246,88 @@ def compute_wt_loss_metrics(
     r_col: str = "R_seg",
     purity_col: str = "p_seg",
     external_purity_col: Optional[str] = None,
+    external_purity_scale: Literal["fraction", "percent"] = "fraction",
     w_thresh: float = 0.50,
-    min_purity_qc: float = 0.20,
+    boundary_tol: float = 1e-12,
 ) -> pd.DataFrame:
-    """Compute BAF-free `wt_loss_sig` and estimated wild-type copy number `w_hat`.
+    """Compute primary ranking score `wt_loss_sig` and conditional heuristic `w_seg`.
 
     Parameters
     ----------
-    df : pd.DataFrame
-        Table containing somatic driver/target `vaf_col` and recentered copy ratio `r_col`
-        (e.g., output of `extract_seg_features`).
-    purity_col : str, default "p_seg"
-        Column providing `.seg` hemizygous loss-step purity estimate.
+    vaf_col : str, default "vaf"
+        Somatic variant allele fraction in `[0.0, 1.0]`. Values outside `[0.0, 1.0]`
+        or non-finite are strictly coerced to `NaN`.
     external_purity_col : str, optional
-        Optional pathology/external purity column (0-1 scale). If provided, computes
-        `w_ext_purity` alongside `w_seg`.
+        Optional external purity column. Must strictly match `external_purity_scale`
+        (`"fraction"` in `(0, 1]` or `"percent"` in `(0, 100]`); mixed or out-of-range
+        values raise `ValueError` rather than being silently rescaled.
     w_thresh : float, default 0.50
-        Pre-frozen wild-type copy threshold for calling probable LOH (`w_seg <= w_thresh`).
-    min_purity_qc : float, default 0.20
-        Minimum purity below which `low_purity_flag` is raised (non-BAF inference loses
-        power when normal stromal dilution exceeds ~80%).
+        Exploratory threshold for `exploratory_wseg_flag` (`w_seg <= w_thresh + boundary_tol`).
+        NOTE: `w_seg <= 0.50` is NOT a calibrated prevalence estimator and exhibits
+        elevated false positives in whole-genome-doubled / high-ploidy tumors.
     """
     out = df.copy()
-    vaf = pd.to_numeric(out[vaf_col], errors="coerce").to_numpy(float)
-    r_seg = pd.to_numeric(out[r_col], errors="coerce").to_numpy(float)
+    vaf_raw = pd.to_numeric(out[vaf_col], errors="coerce").to_numpy(float)
+    valid_vaf = np.isfinite(vaf_raw) & (vaf_raw >= 0.0) & (vaf_raw <= 1.0)
+    vaf = np.where(valid_vaf, vaf_raw, np.nan)
 
+    r_raw = pd.to_numeric(out[r_col], errors="coerce").to_numpy(float)
+    r_seg = np.where(np.isfinite(r_raw) & (r_raw > 0.0), r_raw, np.nan)
+
+    # Primary portable ranking score (does not require a deletion step)
     wt_loss_sig = 1.0 - r_seg * (1.0 - vaf)
     out["wt_loss_sig"] = wt_loss_sig
 
+    # Conditional diploid-referenced heuristic score (defined only when p_seg exists)
     if purity_col in out.columns:
-        p_seg = pd.to_numeric(out[purity_col], errors="coerce").to_numpy(float)
+        p_raw = pd.to_numeric(out[purity_col], errors="coerce").to_numpy(float)
+        p_seg = np.where(np.isfinite(p_raw) & (p_raw > 0.0), p_raw, np.nan)
         with np.errstate(divide="ignore", invalid="ignore"):
             w_seg = 2.0 - 2.0 * wt_loss_sig / p_seg
             est_mut_cn = (2.0 * r_seg * vaf) / p_seg
         out["w_seg"] = w_seg
-        out["est_mutant_copies_seg"] = est_mut_cn
-        out["loh_call_wseg"] = np.where(np.isfinite(w_seg), w_seg <= w_thresh, np.nan)
-        out["low_purity_flag"] = np.where(np.isfinite(p_seg), p_seg < min_purity_qc, True)
+        out["est_mutant_copies_diploid_ref"] = est_mut_cn
+        out["exploratory_wseg_flag"] = np.where(
+            np.isfinite(w_seg), (w_seg <= w_thresh + boundary_tol).astype(float), np.nan
+        )
 
-    if external_purity_col is not None and external_purity_col in out.columns:
-        p_ext = pd.to_numeric(out[external_purity_col], errors="coerce").to_numpy(float)
-        # Accept 0-100 percentage inputs safely if max > 1.0
-        if np.nanmax(p_ext) > 1.0:
-            p_ext = p_ext / 100.0
+    if external_purity_col is not None:
+        if external_purity_col not in out.columns:
+            raise ValueError(f"external_purity_col {external_purity_col!r} not found in dataframe.")
+        if external_purity_scale not in ("fraction", "percent"):
+            raise ValueError("external_purity_scale must be 'fraction' or 'percent'.")
+        p_ext_raw = pd.to_numeric(out[external_purity_col], errors="coerce").to_numpy(float)
+        fin = np.isfinite(p_ext_raw)
+        if external_purity_scale == "fraction":
+            bad = fin & ((p_ext_raw <= 0.0) | (p_ext_raw > 1.0))
+            if np.any(bad):
+                raise ValueError(
+                    f"external_purity_col {external_purity_col!r} contains values outside (0, 1] "
+                    f"for scale='fraction' (e.g. {p_ext_raw[bad][:3].tolist()}). "
+                    "Convert units explicitly or pass external_purity_scale='percent'."
+                )
+            p_ext = p_ext_raw
+        else:
+            bad = fin & ((p_ext_raw <= 0.0) | (p_ext_raw > 100.0))
+            if np.any(bad):
+                raise ValueError(
+                    f"external_purity_col {external_purity_col!r} contains values outside (0, 100] "
+                    f"for scale='percent' (e.g. {p_ext_raw[bad][:3].tolist()})."
+                )
+            # Guard against accidental mixed fractions (e.g. 0.45 alongside 45)
+            if np.any(fin & (p_ext_raw <= 1.0)) and np.any(fin & (p_ext_raw > 1.0)):
+                raise ValueError(
+                    f"external_purity_col {external_purity_col!r} appears to mix fractions (<=1) "
+                    "and percentages (>1). Normalize all rows to a single scale first."
+                )
+            p_ext = p_ext_raw / 100.0
+
         with np.errstate(divide="ignore", invalid="ignore"):
-            w_ext = 2.0 - 2.0 * wt_loss_sig / np.clip(p_ext, 0.05, 1.0)
+            w_ext = 2.0 - 2.0 * wt_loss_sig / p_ext
         out["w_ext_purity"] = w_ext
-        out["loh_call_wext"] = np.where(np.isfinite(w_ext), w_ext <= w_thresh, np.nan)
+        out["exploratory_wext_flag"] = np.where(
+            np.isfinite(w_ext), (w_ext <= w_thresh + boundary_tol).astype(float), np.nan
+        )
 
     return out
 
@@ -246,21 +339,7 @@ def strip_germline_band(
     het_band: Tuple[float, float] = (0.42, 0.58),
     hom_min: float = 0.90,
 ) -> np.ndarray:
-    """S1 heterozygous/homozygous germline VAF-band filter for tumor-only panels.
-
-    Removes private, non-recurrent variants falling inside the germline heterozygous
-    band `[0.42, 0.58]` or homozygous band `>= 0.90` while rescuing variants flagged
-    in `is_strict_somatic` (e.g., truncating mutations or recurrent COSMIC hotspots)
-    inside the heterozygous band.
-
-    Note
-    ----
-    Empirical validation on real clinical FFPE MSK-IMPACT and GDC cohorts showed that
-    panel-SNV purity anchors degrade specificity in low-TMB tumors (such as METex14
-    NSCLC) relative to `.seg`-only `wt_loss_sig` / `w_seg`. Use S1 stripping when
-    estimating tumor-only somatic anchors for general QC, not as a replacement for
-    `.seg` loss-step purity when a `.seg` file is available.
-    """
+    """S1 heterozygous/homozygous germline VAF-band filter for tumor-only panel anchors."""
     v_arr = np.asarray(vafs, dtype=float)
     finite = np.isfinite(v_arr) & (v_arr > 0.0) & (v_arr <= 1.0)
     v_arr = v_arr[finite]
@@ -276,6 +355,39 @@ def strip_germline_band(
     return v_arr[keep]
 
 
+def _derive_vaf_column(targets: pd.DataFrame) -> pd.Series:
+    """Compute validated VAF in [0, 1] with row-wise fallback from t_depth to alt + ref."""
+    if "vaf" in targets.columns:
+        v = pd.to_numeric(targets["vaf"], errors="coerce").to_numpy(float)
+        v = np.where(np.isfinite(v) & (v >= 0.0) & (v <= 1.0), v, np.nan)
+    else:
+        v = np.full(len(targets), np.nan, dtype=float)
+
+    lower_map = {c.lower().strip(): c for c in targets.columns}
+    alt_c = next((lower_map[k] for k in ["t_alt_count", "alt_count", "na"] if k in lower_map), None)
+    ref_c = next((lower_map[k] for k in ["t_ref_count", "ref_count", "nr"] if k in lower_map), None)
+    dp_c = next((lower_map[k] for k in ["t_depth", "depth", "dp"] if k in lower_map), None)
+
+    if alt_c is None and "vaf" not in targets.columns:
+        raise ValueError(
+            "targets table must contain 'vaf' or read count columns (t_alt_count + t_depth/t_ref_count)."
+        )
+
+    if alt_c is not None:
+        alt = pd.to_numeric(targets[alt_c], errors="coerce").to_numpy(float)
+        dp = pd.to_numeric(targets[dp_c], errors="coerce").to_numpy(float) if dp_c else np.full(len(targets), np.nan)
+        ref = pd.to_numeric(targets[ref_c], errors="coerce").to_numpy(float) if ref_c else np.full(len(targets), np.nan)
+
+        # Row-wise fallback: use finite positive t_depth; if missing/non-positive, fall back to alt + ref
+        dp_from_sum = np.where(np.isfinite(alt) & np.isfinite(ref) & (alt >= 0.0) & (ref >= 0.0), alt + ref, np.nan)
+        dp_eff = np.where(np.isfinite(dp) & (dp > 0.0), dp, dp_from_sum)
+        valid_counts = np.isfinite(alt) & np.isfinite(dp_eff) & (dp_eff > 0.0) & (alt >= 0.0) & (alt <= dp_eff)
+        v_from_counts = np.where(valid_counts, alt / dp_eff, np.nan)
+        v = np.where(np.isfinite(v), v, v_from_counts)
+
+    return pd.Series(v, index=targets.index, dtype=float)
+
+
 def infer_loh_from_files(
     seg_path: str,
     targets_path: str,
@@ -285,75 +397,48 @@ def infer_loh_from_files(
     targets_sep: str = "\t",
     w_thresh: float = 0.50,
     external_purity_col: Optional[str] = None,
+    external_purity_scale: Literal["fraction", "percent"] = "fraction",
+    overlap_policy: Literal["narrowest", "nan", "error"] = "narrowest",
     chunksize: int = 500_000,
 ) -> pd.DataFrame:
-    """Stream a potentially large `.seg` file (e.g. GENIE 500 MB) and score target variants."""
+    """Stream CBS/cBioPortal/GENIE/GDC `.seg` files and score target somatic variants."""
     targets = pd.read_csv(targets_path, sep=targets_sep, comment="#", low_memory=False)
+    targets = targets.rename(columns=_resolve_columns(targets.columns, _TARGET_ALIASES))
+    targets["vaf"] = _derive_vaf_column(targets)
 
-    # Auto-detect common cBioPortal / GENIE MAF column names if canonical names are absent
-    col_map = {}
-    for target_name, aliases in [
-        ("sample_id", ["sample_id", "Tumor_Sample_Barcode", "SAMPLE_ID", "sid"]),
-        ("chrom", ["chrom", "Chromosome", "chr"]),
-        ("pos", ["pos", "Start_Position", "start", "position"]),
-        ("vaf", ["vaf", "VAF", "t_vaf"]),
-    ]:
-        if target_name not in targets.columns:
-            for al in aliases:
-                if al in targets.columns:
-                    col_map[al] = target_name
-                    break
-    if col_map:
-        targets = targets.rename(columns=col_map)
-
-    if "vaf" not in targets.columns:
-        alt_c = next((c for c in ["t_alt_count", "alt_count", "na"] if c in targets.columns), None)
-        ref_c = next((c for c in ["t_ref_count", "ref_count", "nr"] if c in targets.columns), None)
-        dp_c = next((c for c in ["t_depth", "depth", "dp"] if c in targets.columns), None)
-        if alt_c and dp_c:
-            targets["vaf"] = pd.to_numeric(targets[alt_c], errors="coerce") / pd.to_numeric(targets[dp_c], errors="coerce")
-        elif alt_c and ref_c:
-            a = pd.to_numeric(targets[alt_c], errors="coerce")
-            r = pd.to_numeric(targets[ref_c], errors="coerce")
-            targets["vaf"] = a / (a + r)
-        else:
-            raise ValueError("targets table must contain 'vaf' or read count columns (t_alt_count + t_depth/t_ref_count).")
+    # Peek at .seg header first so native GDC / cBioPortal / GENIE aliases resolve BEFORE chunking!
+    hdr_cols = list(pd.read_csv(seg_path, sep=seg_sep, comment="#", nrows=0).columns)
+    seg_rename = _resolve_columns(hdr_cols, _SEG_ALIASES)
+    inv_map = {v: k for k, v in seg_rename.items()}
+    raw_id_col = inv_map.get("ID", "ID" if "ID" in hdr_cols else None)
+    raw_chr_col = inv_map.get("chrom", "chrom" if "chrom" in hdr_cols else None)
+    if raw_id_col is None or raw_chr_col is None:
+        raise ValueError(f"Could not locate ID/chrom columns in seg header: {hdr_cols}")
 
     sample_ids = set(targets["sample_id"].astype(str).str.strip().unique())
     seg_chunks = []
-    for chunk in pd.read_csv(seg_path, sep=seg_sep, comment="#", dtype={"ID": str, "chrom": str}, chunksize=chunksize):
-        id_col = "ID" if "ID" in chunk.columns else chunk.columns[0]
-        hit = chunk[chunk[id_col].astype(str).str.strip().isin(sample_ids)]
+    for chunk in pd.read_csv(
+        seg_path,
+        sep=seg_sep,
+        comment="#",
+        dtype={raw_id_col: str, raw_chr_col: str},
+        chunksize=chunksize,
+    ):
+        hit = chunk[chunk[raw_id_col].astype(str).str.strip().isin(sample_ids)]
         if len(hit) > 0:
-            seg_chunks.append(hit)
+            seg_chunks.append(hit.rename(columns=seg_rename))
 
     if seg_chunks:
         seg_df = pd.concat(seg_chunks, ignore_index=True)
     else:
         seg_df = pd.DataFrame(columns=["ID", "chrom", "loc.start", "loc.end", "seg.mean"])
 
-    # Normalize common GDC / cBioPortal .seg headers
-    seg_rename = {}
-    for canon, aliases in [
-        ("ID", ["ID", "GDC_Aliquot", "Sample", "sample_id"]),
-        ("chrom", ["chrom", "Chromosome", "chr"]),
-        ("loc.start", ["loc.start", "Start", "start"]),
-        ("loc.end", ["loc.end", "End", "end"]),
-        ("seg.mean", ["seg.mean", "Segment_Mean", "log2", "seg_mean"]),
-    ]:
-        if canon not in seg_df.columns:
-            for al in aliases:
-                if al in seg_df.columns:
-                    seg_rename[al] = canon
-                    break
-    if seg_rename:
-        seg_df = seg_df.rename(columns=seg_rename)
-
-    feat_df = extract_seg_features(seg_df, targets)
+    feat_df = extract_seg_features(seg_df, targets, overlap_policy=overlap_policy)
     scored = compute_wt_loss_metrics(
         feat_df,
         w_thresh=w_thresh,
         external_purity_col=external_purity_col,
+        external_purity_scale=external_purity_scale,
     )
     if output_path is not None:
         sep_out = "," if output_path.lower().endswith(".csv") else "\t"

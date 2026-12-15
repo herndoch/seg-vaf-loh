@@ -1,21 +1,40 @@
-cohort,subset,ground_truth_caller,method,n_eval,n_loh,roc_auc,ci95_lo,ci95_hi,pr_auc,sens_pct,spec_pct,notes
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Naive_discrete_CNA_or_VAF55,2543,494,0.574,0.559,0.590,0.319,16.6,98.3,Baseline discrete CNA<0 or CNA=0 & VAF>=0.55
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Raw_Driver_VAF_ge035,2543,494,0.713,0.688,0.736,0.355,42.5,81.2,Unadjusted mutation VAF
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Panel_Q75_Anchor_NO_seg,2453,487,0.657,0.633,0.680,0.275,56.9,65.7,Targeted panel anchor without .seg
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,Seg_log2_alone_le_neg015,2518,487,0.655,0.624,0.686,0.471,16.2,99.7,Continuous .seg log2 alone (misses CN-LOH)
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,wt_loss_sig_zero_purity,2518,487,0.849,,,0.612,,,1 - R_seg*(1-VAF); 100% coverage & germline-immune
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,w_seg_loss_step_only_le050,1880,416,0.883,0.865,0.901,0.705,83.9,78.8,Zero-training frozen w_seg <= 0.50 (germline-immune)
-MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_germline_BAF,w_hat_seg_plus_panel_SNV,1880,413,0.821,0.800,0.841,0.515,55.9,84.9,Degraded relative to .seg-only in low-TMB tumors
-MSK-IMPACT_FFPE,2_copy_ONLY_CNLOH_vs_1to1,FACETS_germline_BAF,w_hat_combined_le050,1155,154,0.878,,,,73.4,86.9,Separates 2:0 CN-LOH from 1:1 balanced diploid
-MSK-IMPACT_FFPE,3plus_copy_ONLY_LOH_vs_ret,FACETS_germline_BAF,w_hat_combined_le050,913,202,0.881,,,,82.2,81.0,Separates >=3:0 gained-LOH from >=3:1+ (vs Raw VAF 0.757)
-MSK-IMPACT_FFPE,Assay_IMPACT341,FACETS_germline_BAF,w_hat_combined_le050,95,27,0.914,,,,81.5,88.2,Zero-retraining stability across assay versions
-MSK-IMPACT_FFPE,Assay_IMPACT410,FACETS_germline_BAF,w_hat_combined_le050,481,103,0.828,,,,67.0,84.9,Zero-retraining stability across assay versions
-MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_germline_BAF,w_hat_combined_le050,1441,294,0.870,,,,74.8,83.5,Zero-retraining stability across assay versions
-MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_germline_BAF,w_hat_combined_le050,276,46,0.878,,,,76.1,81.3,Zero-retraining stability across assay versions
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Naive_discrete_CNA_or_VAF55,526,39,0.537,0.499,0.585,0.270,7.7,99.8,Independent GATK4 CNV .seg + IMPACT468 panel footprint
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Raw_Driver_VAF_ge035,526,39,0.764,0.701,0.824,0.175,43.6,86.4,Unadjusted mutation VAF
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Panel_Q75_Anchor_NO_seg,508,39,0.655,0.577,0.733,0.109,64.1,58.0,IMPACT468 panel anchor without .seg
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,Seg_log2_alone_le_neg015,526,39,0.736,0.631,0.837,0.434,33.3,99.0,GATK4 .seg log2 alone
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,wt_loss_sig_zero_purity,526,39,0.895,,,,76.9,89.3,1 - R_seg*(1-VAF); 100% coverage & germline-immune
-NCI_GDC_ALCH_CPTAC3,All_NSCLC_3_drivers,ascatNgs_germline_BAF,w_seg_loss_step_only_le050,455,38,0.892,0.821,0.949,0.523,81.6,86.3,Zero-training frozen w_seg <= 0.50 (germline-immune)
-NCI_GDC_ALCH_CPTAC3,Tumor_Only_S1_Stress_Test,ascatNgs_germline_BAF,w_hat_S1_stripped_plus_seg,523,39,0.904,0.837,0.959,0.494,79.5,91.7,Recovers from synthetic tumor-only germline spike (unstripped sens 12.8%)
+cohort,subset,reference_caller,estimator,n_eval,n_loh,roc_auc,ci95_lo,ci95_hi,tie_corrected_ap,sens_at_cutoff_pct,spec_at_cutoff_pct,ppv_at_cutoff_pct,called_prev_pct,true_prev_pct,notes
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,Naive_CNA_or_VAF55,2543,494,0.574,0.559,0.590,0.278,16.6,98.3,70.1,4.6,19.4,Tie-corrected AP (0.278 vs legacy 0.319)
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,Raw_Driver_VAF,2543,494,0.713,0.688,0.736,0.355,42.5,81.2,35.3,23.4,19.4,Cutoff >=0.35; no .seg required
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,Panel_Q75_Anchor_NO_seg,2453,487,0.657,0.633,0.680,0.275,56.9,65.7,29.1,38.8,19.9,Targeted panel ratio without .seg
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,Seg_dlog2_alone,2518,487,0.655,0.624,0.686,0.471,16.2,99.7,92.9,3.4,19.3,Cutoff <=-0.15; misses CN-LOH
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,wt_loss_sig_primary,2518,487,0.849,0.830,0.868,0.621,,,,,19.3,Primary ranking score (99.0% of 2543 seg samples; no default binary cutoff)
+MSK-IMPACT_FFPE,All_NSCLC_3_drivers,FACETS_nMinor0,w_seg_conditional,1880,416,0.883,0.864,0.901,0.705,83.9,78.8,52.9,35.1,22.1,Exploratory <=0.50 overestimates prevalence by +12.98 pp; matched wt_loss_sig AUC=0.848 (delta +0.035)
+MSK-IMPACT_FFPE,Step_Absent_Quiet_Genomes,FACETS_nMinor0,wt_loss_sig_primary,638,71,0.844,,,0.465,,,,,11.1,w_seg undefined; wt_loss_sig retains discrimination
+MSK-IMPACT_FFPE,Driver_METex14,FACETS_nMinor0,wt_loss_sig_primary,113,73,0.861,0.785,0.930,0.918,,,,,64.6,All 113 coded discrete CNA=0 in GENIE
+MSK-IMPACT_FFPE,Driver_METex14,FACETS_nMinor0,w_seg_conditional,71,54,0.814,0.686,0.918,0.926,85.2,58.8,86.8,74.6,76.1,Conditional on >=5 Mb deletion step
+MSK-IMPACT_FFPE,Driver_KRAS,FACETS_nMinor0,wt_loss_sig_primary,1464,351,0.834,0.811,0.858,0.654,,,,,24.0,Primary ranking score
+MSK-IMPACT_FFPE,Driver_KRAS,FACETS_nMinor0,w_seg_conditional,1029,306,0.857,0.832,0.881,0.713,86.9,71.2,56.1,46.1,29.7,Exploratory <=0.50 overestimates by +16.33 pp
+MSK-IMPACT_FFPE,Driver_EGFR,FACETS_nMinor0,wt_loss_sig_primary,941,63,0.824,0.765,0.875,0.382,,,,,6.7,Primary ranking score
+MSK-IMPACT_FFPE,Driver_EGFR,FACETS_nMinor0,w_seg_conditional,780,56,0.859,0.803,0.909,0.491,66.1,86.7,27.8,17.1,7.2,Exploratory <=0.50 overestimates by +9.87 pp
+MSK-IMPACT_FFPE,2_copy_FACETS_totalCN2,FACETS_nMinor0,wt_loss_sig_primary,1152,176,0.896,,,,,,,,15.3,Exact wt_loss_sig on FACETS totalCN==2
+MSK-IMPACT_FFPE,2_copy_FACETS_totalCN2,FACETS_nMinor0,w_seg_conditional,702,147,0.916,,,,,,,,20.9,Exact w_seg on FACETS totalCN==2 (CNA=0 restricted AUC=0.916)
+MSK-IMPACT_FFPE,3plus_copy_FACETS_totalCNge3,FACETS_nMinor0,wt_loss_sig_primary,1233,178,0.861,,,,,,,,14.4,Exact wt_loss_sig on FACETS totalCN>=3
+MSK-IMPACT_FFPE,3plus_copy_FACETS_totalCNge3,FACETS_nMinor0,w_seg_conditional,1065,156,0.900,,,,,,,,14.6,Exact w_seg on FACETS totalCN>=3 (CNA=0 restricted AUC=0.891)
+MSK-IMPACT_FFPE,Assay_IMPACT341,FACETS_nMinor0,wt_loss_sig_primary,97,28,0.826,,,,,,,,28.9,Exact wt_loss_sig on IMPACT341
+MSK-IMPACT_FFPE,Assay_IMPACT341,FACETS_nMinor0,w_seg_conditional,86,25,0.906,,,,,,,,29.1,Exact w_seg on IMPACT341
+MSK-IMPACT_FFPE,Assay_IMPACT410,FACETS_nMinor0,wt_loss_sig_primary,533,106,0.852,,,,,,,,19.9,Exact wt_loss_sig on IMPACT410
+MSK-IMPACT_FFPE,Assay_IMPACT410,FACETS_nMinor0,w_seg_conditional,406,92,0.856,,,,,,,,22.7,Exact w_seg on IMPACT410
+MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_nMinor0,wt_loss_sig_primary,1591,304,0.849,,,,,,,,19.1,Exact wt_loss_sig on IMPACT468
+MSK-IMPACT_FFPE,Assay_IMPACT468,FACETS_nMinor0,w_seg_conditional,1163,260,0.892,,,,,,,,22.4,Exact w_seg on IMPACT468
+MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_nMinor0,wt_loss_sig_primary,297,49,0.850,,,,,,,,16.5,Exact wt_loss_sig on IMPACT505
+MSK-IMPACT_FFPE,Assay_IMPACT505,FACETS_nMinor0,w_seg_conditional,225,39,0.875,,,,,,,,17.3,Exact w_seg on IMPACT505
+MSK-IMPACT_FFPE,No_WGD_Ploidy_Stratum,FACETS_nMinor0,w_seg_conditional,1129,,,,,,,,,,15.2% FPR at <=0.50; mean w_seg discrepancy -0.145
+MSK-IMPACT_FFPE,WGD_Positive_Stratum,FACETS_nMinor0,w_seg_conditional,751,,0.917,,,,,,,,30.7% FPR at <=0.50 (40.0% at ploidy>=3.5); mean w_seg discrepancy -0.995
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,Naive_CNA_or_VAF55,526,39,0.537,0.499,0.585,0.126,7.7,99.8,75.0,0.8,7.4,Tie-corrected AP (0.126 vs legacy 0.270)
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,Raw_Driver_VAF,526,39,0.764,0.701,0.824,0.175,43.6,86.4,20.5,15.8,7.4,No .seg required
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,wt_loss_sig_primary,526,39,0.895,0.822,0.952,0.540,,,,,7.4,Primary ranking score (case-level join; KRAS=28/39 LOH)
+NCI_GDC_ALCH_CPTAC3,All_NSCLC_case_join_526,ascatNgs_nMinor0,w_seg_conditional,455,38,0.892,0.814,0.949,0.523,81.6,86.3,35.2,19.3,8.4,No gain over matched wt_loss_sig (0.896, delta -0.004); FDP=64.8%, +10.99 pp prev error
+NCI_GDC_ALCH_CPTAC3,Exact_Tumor_Aliquot_Triples_519,ascatNgs_nMinor0,wt_loss_sig_primary,519,39,0.897,,,0.600,,,,,7.5,Excludes 7 mismatched tumor-aliquot cases; improves AP 0.540 -> 0.600
+NCI_GDC_ALCH_CPTAC3,Exact_Tumor_Aliquot_Triples_519,ascatNgs_nMinor0,w_seg_conditional,448,38,0.894,,,0.584,81.6,86.6,36.0,19.2,8.5,Exact tumor-aliquot triples; improves AP 0.523 -> 0.584
+NCI_GDC_ALCH_CPTAC3,Driver_METex14,ascatNgs_nMinor0,wt_loss_sig_primary,13,5,0.600,0.250,0.900,0.510,,,,,38.5,Small sample (wide CI; not robust MET-only validation)
+NCI_GDC_ALCH_CPTAC3,Driver_METex14,ascatNgs_nMinor0,w_seg_conditional,12,5,0.686,0.343,1.000,0.627,80.0,57.1,57.1,58.3,41.7,Small sample (wide CI)
+NCI_GDC_ALCH_CPTAC3,Driver_KRAS,ascatNgs_nMinor0,wt_loss_sig_primary,250,28,0.947,0.908,0.977,0.717,,,,,11.2,Supplies 28/39 GDC LOH positives
+NCI_GDC_ALCH_CPTAC3,Driver_KRAS,ascatNgs_nMinor0,w_seg_conditional,199,27,0.934,0.894,0.966,0.724,92.6,77.3,39.1,32.2,13.6,Exploratory <=0.50 overestimates by +18.59 pp
+NCI_GDC_ALCH_CPTAC3,Driver_EGFR,ascatNgs_nMinor0,wt_loss_sig_primary,263,6,0.651,0.353,0.928,0.159,,,,,2.3,Only 6 LOH events (wide CI)
+NCI_GDC_ALCH_CPTAC3,Driver_EGFR,ascatNgs_nMinor0,w_seg_conditional,244,6,0.675,0.359,0.940,0.134,33.3,93.7,11.8,7.0,2.5,Only 6 LOH events (wide CI)
