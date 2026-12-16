@@ -207,9 +207,10 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
 
 ---
 
-## 5. Interactive Simulator & Demo
+## 5. Interactive Explainers & Demo
 
-- **Live Browser Simulator:** **[https://herndoch.github.io/seg-vaf-loh/](https://herndoch.github.io/seg-vaf-loh/)** (standalone source in [`docs/index.html`](index.html), zero external dependencies) — toggle **Twin A** vs. **Twin B** and switch on **Portal View** to inspect Proposition 2 visually.
+- **Minimal Interactive Explainer:** **[https://herndoch.github.io/seg-vaf-loh/](https://herndoch.github.io/seg-vaf-loh/)** ([`docs/index.html`](index.html)) — single-screen cell dish + stacked bar covering amplification cancellation and Twin A vs. Twin B with a **Portal View** toggle.
+- **Full 6-Module Interactive Proof Workbench:** **[https://herndoch.github.io/seg-vaf-loh/proof_workbench.html](https://herndoch.github.io/seg-vaf-loh/proof_workbench.html)** ([`docs/proof_workbench.html`](proof_workbench.html)) — complete interactive derivations (cancellation, `p_seg` dipstick, WGD `2 − B` ruler, Proposition 2 split-screen, check-yourself lab, and audited `N = 10,428` benchmarks; zero external dependencies).
 - **Reproducible Python Demo:**
   ```bash
   python examples/run_synthetic_demo.py

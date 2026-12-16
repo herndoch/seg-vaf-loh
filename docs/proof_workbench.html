@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>seg-vaf-loh — Interactive Proof Workbench &amp; Audited Benchmarks</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-fg: #ffffff;
+      --norm: #0284c7;
+      --success: #15803d;
+      --warning: #c2410c;
+      --error: #dc2626;
+      --purple: #7c3aed;
+      --teal: #0d9488;
+      --code-bg: #f1f5f9;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --card: #111827;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --norm: #38bdf8;
+      --success: #22c55e;
+      --warning: #fb923c;
+      --error: #f87171;
+      --purple: #a78bfa;
+      --teal: #2dd4bf;
+      --code-bg: #1e293b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 14px 44px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.48;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .subcard {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    h1 { margin: 6px 0 4px; font-size: 21px; line-height: 1.25; }
+    h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.3; }
+    .muted { color: var(--muted); font-size: 12.8px; margin: 0; }
+    .small { font-size: 12.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.91em;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .pill {
+      display: inline-block; font-size: 12px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
+    }
+    .pill-primary { background: var(--primary); color: var(--primary-fg); }
+    .pill-muted { background: var(--code-bg); color: var(--muted); border-color: var(--border); }
+    .pill-link {
+      background: color-mix(in srgb, var(--primary) 13%, transparent);
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+      text-decoration: none;
+    }
+    .pill-link:hover { text-decoration: underline; }
+
+    .tint-primary { background: color-mix(in srgb, var(--primary) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+    .tint-norm    { background: color-mix(in srgb, var(--norm) 14%, transparent);    border: 1.5px solid color-mix(in srgb, var(--norm) 55%, transparent); }
+    .tint-success { background: color-mix(in srgb, var(--success) 13%, transparent); border: 1px solid color-mix(in srgb, var(--success) 45%, transparent); }
+    .tint-warning { background: color-mix(in srgb, var(--warning) 13%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 48%, transparent); }
+    .tint-error   { background: color-mix(in srgb, var(--error) 12%, transparent);   border: 1px solid color-mix(in srgb, var(--error) 45%, transparent); }
+
+    button.btn {
+      font-size: 12.2px; font-weight: 600; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      cursor: pointer; transition: all 0.12s ease;
+    }
+    button.btn:hover { border-color: var(--primary); }
+    button.btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    button.btn.danger-on { background: var(--error); color: #fff; border-color: var(--error); }
+    button.btn.warn-on { background: var(--warning); color: #fff; border-color: var(--warning); }
+
+    .tabs {
+      display: flex; gap: 6px; overflow-x: auto; white-space: nowrap;
+      padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border);
+    }
+    .hidden { display: none !important; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+    .grid-12 { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; align-items: stretch; }
+    @media (max-width: 860px) {
+      .grid-5 { grid-template-columns: repeat(2, 1fr); }
+      .grid-12, .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+    /* Cell dish & crossed alleles */
+    .cell-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
+    }
+    .allele-w { color: var(--primary); }
+    .allele-m { color: var(--error); position: relative; display: inline-block; }
+    .allele-m-crossed { opacity: 0.42; }
+    .allele-m-crossed::after, .allele-m-crossed::before {
+      content: ""; position: absolute; left: -3px; right: -3px; top: 50%;
+      height: 2px; background: var(--error);
+    }
+    .allele-m-crossed::after  { transform: rotate(-28deg); }
+    .allele-m-crossed::before { transform: rotate(28deg); }
+    .cancel-strike {
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      text-decoration-color: var(--error);
+      color: var(--error);
+      opacity: 0.78;
+    }
+    .highlight-red { color: var(--error); font-weight: 800; }
+
+    /* Fraction formatting */
+    .frac {
+      display: inline-flex; flex-direction: column; align-items: center;
+      vertical-align: middle; margin: 0 4px; line-height: 1.15;
+    }
+    .frac-num { border-bottom: 1.5px solid currentColor; padding: 0 5px 2px; }
+    .frac-den { padding: 2px 5px 0; }
+
+    /* Stacked bar stages */
+    .bar-canvas {
+      position: relative; height: 224px; margin: 12px 6px 6px 40px;
+      border-left: 2px solid var(--border); border-bottom: 2px solid var(--border);
+    }
+    .bar-canvas-sm { height: 176px; }
+    .bar-canvas-xs { height: 156px; }
+    .y-tick {
+      position: absolute; left: -38px; font-size: 11.5px; color: var(--muted);
+      transform: translateY(50%);
+    }
+    .baseline-line {
+      position: absolute; left: 0; right: 0; border-top: 2px dashed var(--text); z-index: 5;
+    }
+    .baseline-tag {
+      position: absolute; right: 4px; top: -20px; font-size: 11px; font-weight: 700;
+      background: var(--bg); padding: 1px 5px; border-radius: 4px;
+    }
+    .stack-col {
+      position: absolute; bottom: 0; left: 22px; width: 92px;
+      display: flex; flex-direction: column-reverse;
+      border: 1.5px solid var(--text); border-bottom: none; overflow: hidden;
+    }
+    .bar-seg {
+      width: 100%; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden;
+      transition: height 0.2s ease, background-color 0.2s ease;
+    }
+    .gap-box {
+      position: absolute; left: 126px; right: 6px; border-radius: 7px;
+      border: 2px dashed var(--warning);
+      background: color-mix(in srgb, var(--warning) 13%, transparent);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; font-size: 11.5px; font-weight: 800; padding: 2px 4px; z-index: 6;
+      transition: all 0.2s ease;
+    }
+    .gap-box-ok {
+      border-color: var(--success);
+      background: color-mix(in srgb, var(--success) 13%, transparent);
+    }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+
+    /* Proof step box */
+    .step-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 8px; font-size: 12.6px;
+    }
+
+    /* Ruler (Module 3) */
+    .ruler-wrap { position: relative; height: 86px; margin: 6px 14px 4px; }
+    .ruler-axis { position: absolute; left: 0; right: 0; top: 42px; height: 2px; background: var(--border); }
+    .ruler-cut {
+      position: absolute; top: 8px; bottom: 8px; left: 41.67%;
+      border-left: 2px dashed var(--error);
+    }
+    .ruler-marker {
+      position: absolute; top: 28px; transform: translateX(-50%);
+      transition: left 0.2s ease; display: flex; flex-direction: column; align-items: center;
+    }
+    .dot { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--bg); }
+    .diamond { width: 13px; height: 13px; border-radius: 2px; transform: rotate(45deg); border: 2px solid var(--bg); }
+
+    /* Table */
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 12.4px; }
+    table.cmp th, table.cmp td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+    table.cmp th { color: var(--muted); font-weight: 700; }
+
+    /* Quiz */
+    .quiz-opt {
+      width: 100%; text-align: left; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-size: 12.6px; cursor: pointer; display: block; margin-top: 6px;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+
+    /* Benchmark horizontal bars */
+    .track { height: 7px; border-radius: 999px; background: var(--code-bg); overflow: hidden; margin: 3px 0; }
+    .fill { height: 100%; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- HEADER -->
+    <header class="card">
+      <div class="between">
+        <div class="row">
+          <span class="pill pill-primary">herndoch/seg-vaf-loh · v0.4.1</span>
+          <a class="pill pill-link" href="index.html">← Minimal Interactive View</a>
+          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub Repo</a>
+          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide (INTUITION.md)</a>
+        </div>
+        <div class="row">
+          <button id="toggleGlossary" class="btn">Symbol Dictionary (12 Terms)</button>
+          <button id="toggleTheme" class="btn">Dark / Light</button>
+        </div>
+      </div>
+
+      <h1>Complete Interactive Proof: Cell Copies → <code>wt_loss_sig</code>, <code>w_seg</code> &amp; Proposition 2</h1>
+      <p class="muted">
+        Every derivation writes out the biopsy copy mixture explicitly as <code>2(1 − p) + p · copies</code> (zero opaque shorthand) and updates live as you adjust cells, copy states, purity, and ploidy.
+      </p>
+
+      <!-- Glossary -->
+      <div id="glossaryPanel" class="subcard hidden" style="margin-top:12px;">
+        <div style="font-weight:800;font-size:13px;margin-bottom:8px;">Every Symbol Defined Before Use</div>
+        <div class="grid-3 small">
+          <div class="step-box" style="display:block;"><code>p</code> — <strong>Tumor purity</strong>: fraction of biopsy cells that are tumor (remaining <code>1 − p</code> are normal diploid stroma with 2 wild-type copies).</div>
+          <div class="step-box" style="display:block;"><code>W</code> — <strong>Tumor wild-type copies</strong> at the target gene (<code>W = 0</code> is complete LOH).</div>
+          <div class="step-box" style="display:block;"><code>M</code> — <strong>Tumor mutant copies</strong> at the target gene.</div>
+          <div class="step-box" style="display:block;"><code>C</code> — <strong>Total tumor copies</strong> at the target gene (<code>C = M + W</code>).</div>
+          <div class="step-box" style="display:block;"><code>B</code> — <strong>Tumor genome baseline</strong>: typical copies elsewhere (<code>2</code> diploid, <code>3</code> triploid, <code>4</code> tetraploid).</div>
+          <div class="step-box" style="display:block;"><code>L</code> — <strong>Copies remaining</strong> at a large deleted segment elsewhere (step drop <code>d = B − L</code>).</div>
+          <div class="step-box" style="display:block;"><code>R_seg</code> — <strong>Observed total DNA ratio</strong> at the target gene from <code>.seg</code> (<code>2^(log2_ratio)</code>, baseline = <code>1.00</code>).</div>
+          <div class="step-box" style="display:block;"><code>VAF</code> — <strong>Variant Allele Fraction</strong>: fraction of sequencing reads carrying the mutant allele.</div>
+          <div class="step-box" style="display:block;"><code>wt_loss_sig</code> — <strong>Missing wild-type signal</strong>: <code>1 − R_seg · (1 − VAF)</code>.</div>
+          <div class="step-box" style="display:block;"><code>p_seg</code> — <strong>Biopsy purity from segments</strong>: <code>2 · (1 − R_step)</code> from a large deleted segment elsewhere.</div>
+          <div class="step-box" style="display:block;"><code>w_seg</code> — <strong>Estimated tumor WT copies</strong> (diploid 1-copy assumption): <code>2 − 2 · wt_loss_sig / p_seg</code>.</div>
+          <div class="step-box" style="display:block;"><code>w_seg_ploidy</code> — <strong>Ploidy-shifted estimate</strong> when external baseline <code>B</code> is supplied: <code>w_seg + (B − 2)</code>.</div>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <nav class="tabs" id="moduleTabs">
+        <button data-tab="m1" class="btn tab-btn">1. Cancellation Proof</button>
+        <button data-tab="m2" class="btn tab-btn">2. Purity Dipstick (p_seg)</button>
+        <button data-tab="m3" class="btn tab-btn">3. WGD Bias (2 − B)</button>
+        <button data-tab="m4" class="btn tab-btn">4. Twin-Tumor Proof (Prop. 2)</button>
+        <button data-tab="m5" class="btn tab-btn">5. Check-Yourself Lab</button>
+        <button data-tab="m6" class="btn tab-btn">6. Audited Benchmarks (N=10,428)</button>
+      </nav>
+    </header>
+
+    <!-- MODULE 1 -->
+    <section id="m1" class="mod-panel card" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="between">
+        <div>
+          <h2>Module 1 — Build a Biopsy &amp; Watch Mutant Copies Cancel Out</h2>
+          <p class="muted">Adjust cells and copy states, toggle <strong>Cross Out Mutant M's</strong>, then drag <strong>Tumor Mutant M</strong> from 1 to 6: <code>R_seg</code> and <code>VAF</code> move while <code>wt_loss_sig</code> stays frozen.</p>
+        </div>
+        <div class="row">
+          <button class="btn m1-preset" data-n="1" data-t="1" data-b="2" data-w="1" data-m="1">1:1 NO LOH</button>
+          <button class="btn m1-preset" data-n="1" data-t="1" data-b="2" data-w="1" data-m="4">4:1 Amp NO LOH</button>
+          <button class="btn m1-preset" data-n="1" data-t="1" data-b="2" data-w="0" data-m="2">2:0 CN-LOH</button>
+          <button class="btn m1-preset" data-n="1" data-t="1" data-b="2" data-w="0" data-m="4">4:0 Amp LOH</button>
+        </div>
+      </div>
+
+      <div class="subcard grid-5 small">
+        <div><div class="between"><strong>Normal Cells (2W)</strong><span id="m1NLbl" class="mono">1</span></div><input id="m1N" type="range" min="1" max="6" value="1" /></div>
+        <div><div class="between"><strong>Tumor Cells</strong><span id="m1TLbl" class="mono">1</span></div><input id="m1T" type="range" min="1" max="4" value="1" /></div>
+        <div><div class="between"><strong>Baseline B</strong><span id="m1BLbl" class="mono">2</span></div><input id="m1B" type="range" min="2" max="4" value="2" /></div>
+        <div><div class="between"><strong>Tumor WT W</strong><span id="m1WLbl" class="mono">1</span></div><input id="m1W" type="range" min="0" max="2" value="1" /></div>
+        <div><div class="between"><strong>Tumor Mutant M</strong><span id="m1MLbl" class="mono" style="color:var(--error);font-weight:800;">1</span></div><input id="m1M" type="range" min="1" max="6" value="1" /></div>
+      </div>
+
+      <div class="grid-12">
+        <div class="subcard" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div class="between">
+            <div>
+              <div class="small" style="font-weight:800;">Biopsy Dish — <span id="m1PurityBadge" class="mono" style="color:var(--primary);"></span></div>
+              <div id="m1BaselineLine" class="muted" style="margin-top:2px;"></div>
+            </div>
+            <button id="m1CrossBtn" class="btn">Cross Out Mutant M's: OFF</button>
+          </div>
+          <div>
+            <div class="muted" style="font-weight:700;margin-bottom:6px;">Normal Stroma Cells (always 2 W each)</div>
+            <div id="m1NormDish" class="row"></div>
+          </div>
+          <div>
+            <div class="muted" style="font-weight:700;margin-bottom:6px;">Tumor Cells (<span id="m1CellDesc" class="mono"></span>)</div>
+            <div id="m1TumDish" class="row"></div>
+          </div>
+          <div id="m1CountSummary" class="tint-primary small" style="padding:10px 12px;border-radius:9px;"></div>
+        </div>
+
+        <div class="subcard" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="small" style="font-weight:800;">Bulk DNA Stack (Normalized to Baseline = 1.00)</div>
+          <div class="bar-canvas">
+            <div class="y-tick mono" style="bottom:0%;">0.0</div>
+            <div class="y-tick mono" style="bottom:25%;">0.5</div>
+            <div class="y-tick mono" style="bottom:50%;font-weight:800;color:var(--text);">1.0</div>
+            <div class="y-tick mono" style="bottom:75%;">1.5</div>
+            <div class="y-tick mono" style="bottom:100%;">2.0</div>
+            <div class="baseline-line" style="bottom:50%;"><span class="baseline-tag">1.00 Baseline</span></div>
+            <div class="stack-col">
+              <div id="m1BarNorm" class="bar-seg" style="background:var(--norm);"></div>
+              <div id="m1BarTumW" class="bar-seg" style="background:var(--primary);"></div>
+              <div id="m1BarMut"  class="bar-seg" style="background:var(--error);"></div>
+            </div>
+            <div id="m1BarGap" class="gap-box"></div>
+          </div>
+          <div class="row muted" style="margin-top:8px;">
+            <span><span class="swatch" style="background:var(--norm)"></span>Normal WT</span>
+            <span><span class="swatch" style="background:var(--primary)"></span>Tumor WT</span>
+            <span><span class="swatch" style="background:var(--error)"></span>Tumor Mutant</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="subcard" style="display:flex;flex-direction:column;gap:9px;">
+        <div class="between">
+          <strong class="small">Live Algebraic Proof (Substituted With Your Exact Dish Above)</strong>
+          <span class="muted mono">Red terms cancel identically</span>
+        </div>
+        <div id="m1ProofSteps" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- MODULE 2 -->
+    <section id="m2" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="between">
+        <div>
+          <h2>Module 2 — The Purity Dipstick (<code>p_seg</code>) &amp; Diploid Recovery</h2>
+          <p class="muted">Compare the target gene against a 1-copy deleted segment elsewhere (<code>2 → 1</code>). Use the Crossover presets to see low-purity LOH get uncrossed cleanly.</p>
+        </div>
+        <div class="row">
+          <button id="m2CrossLowLOH" class="btn tint-error">Crossover A: 20% Pure 2:0 LOH</button>
+          <button id="m2CrossHighRet" class="btn tint-primary">Crossover B: 80% Pure 1:1 NO LOH</button>
+        </div>
+      </div>
+
+      <div class="subcard grid-2 small">
+        <div>
+          <div class="between"><strong>Biopsy Tumor Purity (<code>p</code>)</strong><span id="m2PLbl" class="mono" style="font-weight:800;">50%</span></div>
+          <input id="m2P" type="range" min="15" max="90" step="5" value="50" />
+        </div>
+        <div>
+          <div style="font-weight:700;margin-bottom:6px;">Target Gene State (Diploid Tumor, <code>B = 2</code>)</div>
+          <div id="m2StateBtns" class="row"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="subcard">
+          <div class="between"><strong class="small">Target Gene (e.g., <em>MET</em>)</strong><span id="m2SigPill" class="pill tint-warning mono"></span></div>
+          <div class="bar-canvas bar-canvas-sm">
+            <div class="y-tick mono" style="bottom:0%;">0.0</div>
+            <div class="y-tick mono" style="bottom:50%;font-weight:800;color:var(--text);">1.0</div>
+            <div class="y-tick mono" style="bottom:100%;">2.0</div>
+            <div class="baseline-line" style="bottom:50%;"></div>
+            <div class="stack-col" style="width:78px;">
+              <div id="m2TNorm" class="bar-seg" style="background:var(--norm);"></div>
+              <div id="m2TTumW" class="bar-seg" style="background:var(--primary);"></div>
+              <div id="m2TMut"  class="bar-seg" style="background:var(--error);"></div>
+            </div>
+            <div id="m2TGap" class="gap-box" style="left:112px;"></div>
+          </div>
+          <p id="m2TDesc" class="muted" style="margin-top:8px;"></p>
+        </div>
+
+        <div class="subcard">
+          <div class="between"><strong class="small">Deleted Segment Elsewhere (<code>2 → 1</code>)</strong><span id="m2PsegPill" class="pill tint-success mono"></span></div>
+          <div class="bar-canvas bar-canvas-sm">
+            <div class="y-tick mono" style="bottom:0%;">0.0</div>
+            <div class="y-tick mono" style="bottom:50%;font-weight:800;color:var(--text);">1.0</div>
+            <div class="y-tick mono" style="bottom:100%;">2.0</div>
+            <div class="baseline-line" style="bottom:50%;"></div>
+            <div class="stack-col" style="width:78px;">
+              <div id="m2DNorm" class="bar-seg" style="background:var(--norm);"></div>
+              <div id="m2DTum"  class="bar-seg" style="background:var(--primary);"></div>
+            </div>
+            <div id="m2DDrop" class="gap-box gap-box-ok" style="left:112px;"></div>
+          </div>
+          <p id="m2DDesc" class="muted" style="margin-top:8px;"></p>
+        </div>
+      </div>
+
+      <div id="m2ProofBox" class="subcard"></div>
+    </section>
+
+    <!-- MODULE 3 -->
+    <section id="m3" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <h2>Module 3 — Proposition 1: Exact WGD Bias (<code>w_seg − W = 2 − B</code>) &amp; 2-Copy Step Collapse</h2>
+        <p class="muted">Explore how genome baseline <code>B</code> and deletion step drop <code>d = B − L</code> shift <code>w_seg</code> even at infinite depth — and why <code>d = 2</code> (<code>4 → 2</code>) breaks ploidy adjustment.</p>
+      </div>
+
+      <div class="subcard grid-3 small">
+        <div>
+          <div style="font-weight:700;margin-bottom:6px;">Baseline &amp; Deletion Step (<code>B → L</code>)</div>
+          <div id="m3StepBtns" class="row"></div>
+        </div>
+        <div>
+          <div style="font-weight:700;margin-bottom:6px;">True Local Tumor WT Copies (<code>W</code>)</div>
+          <div id="m3WBtns" class="row"></div>
+        </div>
+        <div>
+          <div class="between"><strong>Tumor Purity (<code>p</code>)</strong><span id="m3PLbl" class="mono" style="font-weight:800;">50%</span></div>
+          <input id="m3P" type="range" min="20" max="85" step="5" value="50" />
+          <div class="muted" style="margin-top:4px;">Notice: <code>p</code> cancels completely out of <code>w_seg</code>.</div>
+        </div>
+      </div>
+
+      <div class="subcard">
+        <div class="between" style="margin-bottom:6px;">
+          <strong class="small">Copy-Number Ruler: True <code>W</code> (green) vs. Raw <code>w_seg</code> (red) vs. <code>w_seg + (B − 2)</code> (blue)</strong>
+          <span id="m3StepBadge" class="pill"></span>
+        </div>
+        <div class="ruler-wrap">
+          <div class="ruler-axis"></div>
+          <div class="ruler-cut"><span class="small" style="position:absolute;top:-4px;left:5px;color:var(--error);font-weight:800;white-space:nowrap;">Cutoff 0.50</span></div>
+          <div id="m3Ticks"></div>
+          <div id="m3MarkTrue" class="ruler-marker"><div class="dot" style="background:var(--success);"></div><span id="m3LblTrue" class="mono" style="font-size:11.5px;font-weight:800;margin-top:4px;white-space:nowrap;"></span></div>
+          <div id="m3MarkRaw"  class="ruler-marker"><div class="dot" style="background:var(--error);"></div><span id="m3LblRaw"  class="mono" style="font-size:11.5px;font-weight:800;margin-top:-36px;white-space:nowrap;"></span></div>
+          <div id="m3MarkAdj"  class="ruler-marker"><div class="diamond" style="background:var(--primary);"></div><span id="m3LblAdj" class="mono" style="font-size:11.5px;font-weight:800;margin-top:20px;white-space:nowrap;"></span></div>
+        </div>
+      </div>
+
+      <div id="m3ProofBox" class="subcard" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </section>
+
+    <!-- MODULE 4 -->
+    <section id="m4" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="between">
+        <div>
+          <h2>Module 4 — Proposition 2: Exact Twin-Tumor Non-Identifiability Proof</h2>
+          <p class="muted">Even at known <code>B = 4</code>, Twin A (<code>2:2</code> NO LOH) and Twin B (<code>4:0</code> TRUE LOH) generate 100% identical <code>.seg</code> profiles and VAFs. Toggle <strong>Portal Vision</strong> to hide the WT seam.</p>
+        </div>
+        <button id="m4PortalBtn" class="btn">Portal Vision (Hide WT Seam): OFF</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="subcard tint-primary" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="between"><strong>Twin A — Balanced <code>2:2</code> (NO LOH)</strong><span class="pill pill-primary">True W = 2</span></div>
+          <div id="m4CellsA" class="step-box" style="display:block;transition:opacity 0.2s;">
+            <div style="font-weight:700;margin-bottom:4px;">50% Purity = 1 Normal + 1 Tetraploid Tumor (Baseline = 6)</div>
+            <div class="mono">Target 2:2: (W W) + (W W <span class="allele-m allele-m-crossed">M</span> <span class="allele-m allele-m-crossed">M</span>) → <strong>4 W / 6 = 2/3</strong></div>
+            <div class="mono">Step 4 → 3: (W W) + (W W W _) → <strong>5 / 6</strong> (drop <strong>1/6</strong>)</div>
+          </div>
+          <div class="step-box" style="display:block;">
+            <div class="bar-canvas bar-canvas-xs" style="margin-top:6px;">
+              <div class="y-tick mono" style="bottom:0%;">0.0</div>
+              <div class="y-tick mono" style="bottom:100%;font-weight:800;color:var(--text);">1.0</div>
+              <div class="baseline-line" style="top:0;"></div>
+              <div class="stack-col" style="height:100%;">
+                <div id="m4BarANorm" class="bar-seg" style="height:33.33%;background:var(--norm);">Norm 0.33</div>
+                <div id="m4BarATumW" class="bar-seg" style="height:33.33%;background:var(--primary);">TumW 0.33</div>
+                <div class="bar-seg" style="height:33.34%;background:var(--error);">Mut 0.33</div>
+              </div>
+              <div class="gap-box" style="top:0;height:33.34%;"><span>Gap = 0.333</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subcard tint-error" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="between"><strong>Twin B — Complete <code>4:0</code> (TRUE LOH)</strong><span class="pill" style="background:var(--error);color:#fff;">True W = 0</span></div>
+          <div id="m4CellsB" class="step-box" style="display:block;transition:opacity 0.2s;">
+            <div style="font-weight:700;margin-bottom:4px;">20% Purity = 4 Normal + 1 Tetraploid Tumor (Baseline = 12)</div>
+            <div class="mono">Target 4:0: 4×(W W) + (<span class="allele-m allele-m-crossed">M</span> <span class="allele-m allele-m-crossed">M</span> <span class="allele-m allele-m-crossed">M</span> <span class="allele-m allele-m-crossed">M</span>) → <strong>8 W / 12 = 2/3</strong></div>
+            <div class="mono">Step 4 → 2: 4×(W W) + (W W _ _) → <strong>10 / 12</strong> (drop <strong>2/12 = 1/6</strong>)</div>
+          </div>
+          <div class="step-box" style="display:block;">
+            <div class="bar-canvas bar-canvas-xs" style="margin-top:6px;">
+              <div class="y-tick mono" style="bottom:0%;">0.0</div>
+              <div class="y-tick mono" style="bottom:100%;font-weight:800;color:var(--text);">1.0</div>
+              <div class="baseline-line" style="top:0;"></div>
+              <div class="stack-col" style="height:100%;">
+                <div id="m4BarBNorm" class="bar-seg" style="height:66.66%;background:var(--norm);">Norm 0.67</div>
+                <div id="m4BarBTumW" class="bar-seg" style="height:0%;background:var(--primary);"></div>
+                <div class="bar-seg" style="height:33.34%;background:var(--error);">Mut 0.33</div>
+              </div>
+              <div class="gap-box" style="top:0;height:33.34%;"><span>Gap = 0.333</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subcard" style="overflow-x:auto;">
+        <table class="cmp">
+          <thead><tr><th>Portal Observable / Score</th><th>Twin A (2:2 NO LOH)</th><th>Twin B (4:0 TRUE LOH)</th><th>Status</th></tr></thead>
+          <tbody class="mono">
+            <tr><td style="font-family:inherit;font-weight:600;">Known genome baseline <code>B</code></td><td>4</td><td>4</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr><td style="font-family:inherit;font-weight:600;">Target ratio <code>R_seg</code> (<code>Δlog2</code>)</td><td>6/6 = 1.000 (0.000)</td><td>12/12 = 1.000 (0.000)</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr><td style="font-family:inherit;font-weight:600;">Mutant read fraction <code>VAF</code></td><td>2/6 = 1/3 (0.333)</td><td>4/12 = 1/3 (0.333)</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr><td style="font-family:inherit;font-weight:600;">Deletion step ratio <code>R_step</code> (<code>Δlog2</code>)</td><td>5/6 (−0.263)</td><td>10/12 = 5/6 (−0.263)</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr><td style="font-family:inherit;font-weight:600;"><code>wt_loss_sig</code> / <code>p_seg</code></td><td>1/3 / 1/3</td><td>1/3 / 1/3</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr><td style="font-family:inherit;font-weight:600;"><code>w_seg</code> → <code>w_seg_ploidy (+2)</code></td><td>0.00 → 2.00</td><td>0.00 → 2.00</td><td style="font-family:inherit;font-weight:800;color:var(--warning);">IDENTICAL</td></tr>
+            <tr class="tint-error"><td style="font-family:inherit;font-weight:800;">True Biological Wild-Type <code>W</code></td><td><strong>W = 2 (Retained)</strong></td><td><strong>W = 0 (Complete LOH)</strong></td><td style="font-family:inherit;font-weight:800;color:var(--error);">OPPOSITE</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 5 -->
+    <section id="m5" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="between">
+        <div>
+          <h2>Module 5 — Check-Yourself Lab (4 Quick Proof Checks)</h2>
+          <p class="muted">Verify every theorem from Modules 1–4 interactively.</p>
+        </div>
+        <span id="m5Score" class="pill pill-muted mono">0 / 4 verified</span>
+      </div>
+      <div id="m5QuizList" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </section>
+
+    <!-- MODULE 6 -->
+    <section id="m6" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <h2>Module 6 — Audited 3-Cohort Benchmarks (<code>N = 10,428</code> Patients)</h2>
+        <p class="muted">Evaluated against caller-defined minor-allele LOH (<code>E1: n_minor == 0</code>) across TCGA PanCanAtlas (6,485), CPTAC-3 GDC (1,425), and MSK-IMPACT FFPE (2,518). Zero-training research ranking score.</p>
+      </div>
+      <div class="grid-2">
+        <div class="subcard">
+          <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Primary E1 ROC AUC (Blue: TCGA · Teal: CPTAC-3 · Purple: MSK)</div>
+          <p class="muted" style="margin-bottom:10px;">In pooled TCGA, raw <code>.seg</code> matches AUC (0.842; AP 0.841) but fails on copy-neutral LOH (0.641).</p>
+          <div id="aucBars"></div>
+        </div>
+        <div class="subcard">
+          <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Direct B=4 Step Trade-Off &amp; Step+ MSK Transfer</div>
+          <p class="muted" style="margin-bottom:10px;">Observed <code>L = 2</code> sensitivity vs. FPR cost, plus 30-model TCGA→MSK step-positive range (<code>0.657–0.872</code>).</p>
+          <div id="mlBars"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function cleanZero(x) { return Math.abs(x) < 1e-9 ? 0 : x; }
+    function fmt(x, d = 3) { return cleanZero(x).toFixed(d); }
+
+    // Respect system dark mode initially + allow manual toggle
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.documentElement.classList.add("dark");
+    }
+    document.getElementById("toggleTheme").onclick = () => document.documentElement.classList.toggle("dark");
+    document.getElementById("toggleGlossary").onclick = () => document.getElementById("glossaryPanel").classList.toggle("hidden");
+
+    function switchTab(id) {
+      document.querySelectorAll(".mod-panel").forEach(el => el.classList.toggle("hidden", el.id !== id));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    // MODULE 1
+    let m1Crossed = false;
+    const m1N = document.getElementById("m1N");
+    const m1T = document.getElementById("m1T");
+    const m1B = document.getElementById("m1B");
+    const m1W = document.getElementById("m1W");
+    const m1M = document.getElementById("m1M");
+
+    function renderM1() {
+      const nNorm = Number(m1N.value), nTum = Number(m1T.value), B = Number(m1B.value), W = Number(m1W.value), M = Number(m1M.value);
+      const C = M + W, p = nTum / (nNorm + nTum);
+      document.getElementById("m1NLbl").textContent = nNorm;
+      document.getElementById("m1TLbl").textContent = nTum;
+      document.getElementById("m1BLbl").textContent = B;
+      document.getElementById("m1WLbl").textContent = W;
+      document.getElementById("m1MLbl").textContent = M;
+      document.getElementById("m1PurityBadge").textContent = `${(p * 100).toFixed(1)}% purity (${nTum}/${nNorm + nTum} cells)`;
+
+      const baseTotal = 2 * nNorm + B * nTum, locTotal = 2 * nNorm + C * nTum;
+      const wtTotal = 2 * nNorm + W * nTum, mutTotal = M * nTum;
+      const baseAvg = 2 * (1 - p) + p * B, locAvg = 2 * (1 - p) + p * C;
+      const R_seg = locAvg / baseAvg, VAF = (p * M) / locAvg;
+      const oneMinusVaf = 1 - VAF, wtFrac = R_seg * oneMinusVaf, sig = 1 - wtFrac;
+
+      document.getElementById("m1BaselineLine").innerHTML =
+        `Baseline across all ${nNorm + nTum} cells = <code>${nNorm}×2 + ${nTum}×${B} = ${baseTotal} copies</code> (avg <code>${fmt(baseAvg, 2)}</code>/cell).`;
+      document.getElementById("m1CellDesc").textContent = `${W} W + ${M} M (C = ${C})`;
+
+      const normDish = document.getElementById("m1NormDish");
+      normDish.innerHTML = "";
+      for (let i = 0; i < nNorm; i++) normDish.innerHTML += `<div class="cell-pill tint-norm mono">W &nbsp; W</div>`;
+
+      const tumDish = document.getElementById("m1TumDish");
+      tumDish.innerHTML = "";
+      for (let i = 0; i < nTum; i++) {
+        let syms = [];
+        for (let k = 0; k < W; k++) syms.push(`<span class="allele-w">W</span>`);
+        for (let k = 0; k < M; k++) syms.push(`<span class="allele-m ${m1Crossed ? 'allele-m-crossed' : ''}">M</span>`);
+        tumDish.innerHTML += `<div class="cell-pill tint-primary mono">${syms.join("")}</div>`;
+      }
+
+      const cb = document.getElementById("m1CrossBtn");
+      cb.textContent = m1Crossed ? "Cross Out Mutant M's: ON" : "Cross Out Mutant M's: OFF";
+      cb.className = "btn" + (m1Crossed ? " danger-on" : "");
+
+      document.getElementById("m1CountSummary").innerHTML = m1Crossed
+        ? `<strong>After crossing out all ${mutTotal} M's:</strong> exactly <strong>${wtTotal} W's</strong> survive out of <strong>${baseTotal}</strong> baseline copies (<code>${wtTotal}/${baseTotal} = ${fmt(wtFrac)}</code>). Missing gap: <code>wt_loss_sig = <strong>${fmt(sig)}</strong></code> — <code>M = ${M}</code> cancels completely!`
+        : `<strong>Total copies in dish:</strong> <code>${locTotal}</code> (<code>${wtTotal} W + ${mutTotal} M</code>) vs <code>${baseTotal}</code> baseline → <code>R_seg = ${fmt(R_seg)}</code>, <code>VAF = ${fmt(VAF)}</code>. Click <strong>Cross Out Mutant M's</strong> to see cancellation live.`;
+
+      const pxU = 112;
+      const normH = (2 * nNorm) / baseTotal, tumWH = (W * nTum) / baseTotal, mutH = (M * nTum) / baseTotal;
+      const blueH = normH + tumWH;
+      const bN = document.getElementById("m1BarNorm"), bT = document.getElementById("m1BarTumW"), bM = document.getElementById("m1BarMut"), bG = document.getElementById("m1BarGap");
+      bN.style.height = Math.min(224, normH * pxU) + "px"; bN.textContent = normH > 0.16 ? `Norm ${fmt(normH, 2)}` : "";
+      bT.style.height = Math.min(224, tumWH * pxU) + "px"; bT.textContent = tumWH > 0.16 ? `TumW ${fmt(tumWH, 2)}` : "";
+      bM.style.height = m1Crossed ? "0px" : Math.min(224 - Math.min(224, blueH * pxU), mutH * pxU) + "px";
+      bM.textContent  = (!m1Crossed && mutH > 0.16) ? `Mut ${fmt(mutH, 2)}` : "";
+      if (sig > 0.005) {
+        bG.style.display = "flex"; bG.style.bottom = (blueH * pxU) + "px"; bG.style.height = Math.max(26, sig * pxU) + "px";
+        bG.innerHTML = `<span>wt_loss_sig</span><span class="mono">${fmt(sig)}</span>`;
+      } else { bG.style.display = "none"; }
+
+      const cls = m1Crossed ? "cancel-strike" : "highlight-red";
+      document.getElementById("m1ProofSteps").innerHTML = `
+        <div class="step-box"><div><strong>1. Total DNA ratio:</strong> <code>R_seg</code> = <span class="frac"><span class="frac-num ${cls}">2(1−p) + p(M+W)</span><span class="frac-den">2(1−p) + p·B</span></span></div><div class="mono">= <span class="${cls}">${fmt(locAvg,2)}</span> / ${fmt(baseAvg,2)} = <strong>${fmt(R_seg)}</strong></div></div>
+        <div class="step-box"><div><strong>2. Wild-type read share:</strong> <code>1 − VAF</code> = <span class="frac"><span class="frac-num">2(1−p) + p·W</span><span class="frac-den ${cls}">2(1−p) + p(M+W)</span></span></div><div class="mono">= ${fmt(2*(1-p)+p*W,2)} / <span class="${cls}">${fmt(locAvg,2)}</span> = <strong>${fmt(oneMinusVaf)}</strong></div></div>
+        <div class="step-box"><div><strong>3. Multiply (red term cancels!):</strong> <code>R_seg · (1 − VAF)</code> = <span class="frac"><span class="frac-num">2(1−p) + p·W</span><span class="frac-den">2(1−p) + p·B</span></span></div><div class="mono">= ${wtTotal}/${baseTotal} = <strong>${fmt(wtFrac)}</strong> (M = ${M} gone!)</div></div>
+        <div class="step-box tint-warning"><div><strong>4. Missing WT gap:</strong> <code>wt_loss_sig</code> = <code>1 − R_seg·(1−VAF)</code> = <span class="frac"><span class="frac-num">p · (B − W)</span><span class="frac-den">2(1−p) + p·B</span></span></div><div class="mono">= ${fmt(p*(B-W),3)} / ${fmt(baseAvg,2)} = <strong>${fmt(sig)}</strong></div></div>`;
+    }
+    [m1N, m1T, m1B, m1W, m1M].forEach(el => el.addEventListener("input", renderM1));
+    document.getElementById("m1CrossBtn").onclick = () => { m1Crossed = !m1Crossed; renderM1(); };
+    document.querySelectorAll(".m1-preset").forEach(b => b.onclick = () => {
+      m1N.value = b.dataset.n; m1T.value = b.dataset.t; m1B.value = b.dataset.b; m1W.value = b.dataset.w; m1M.value = b.dataset.m; renderM1();
+    });
+
+    // MODULE 2
+    const M2_STATES = [
+      { id: "1:1", label: "1:1 NO LOH (W=1)", m: 1, w: 1 },
+      { id: "4:1", label: "4:1 Amp NO LOH (W=1)", m: 4, w: 1 },
+      { id: "1:0", label: "1:0 Del LOH (W=0)", m: 1, w: 0 },
+      { id: "2:0", label: "2:0 CN-LOH (W=0)", m: 2, w: 0 },
+      { id: "4:0", label: "4:0 Amp LOH (W=0)", m: 4, w: 0 }
+    ];
+    let m2Cur = M2_STATES[3];
+    const m2P = document.getElementById("m2P");
+    function renderM2Btns() {
+      const w = document.getElementById("m2StateBtns"); w.innerHTML = "";
+      M2_STATES.forEach(s => {
+        const b = document.createElement("button");
+        b.className = "btn" + (s === m2Cur ? " active" : "");
+        b.textContent = s.label;
+        b.onclick = () => { m2Cur = s; renderM2Btns(); renderM2(); };
+        w.appendChild(b);
+      });
+    }
+    function renderM2() {
+      const p = Number(m2P.value) / 100;
+      document.getElementById("m2PLbl").textContent = `${Math.round(p * 100)}%`;
+      const normH = 1 - p, tumWH = (p * m2Cur.w) / 2, mutH = (p * m2Cur.m) / 2, blueH = normH + tumWH, sig = 1 - blueH;
+      const delTumH = p / 2, Rstep = normH + delTumH, drop = 1 - Rstep, p_seg = 2 * drop, w_seg = 2 - (2 * sig) / p_seg;
+      const pxU = 88;
+      document.getElementById("m2TNorm").style.height = (normH * pxU) + "px";
+      document.getElementById("m2TTumW").style.height = (tumWH * pxU) + "px";
+      document.getElementById("m2TMut").style.height  = Math.min(176 - blueH * pxU, mutH * pxU) + "px";
+      const tg = document.getElementById("m2TGap"); tg.style.bottom = (blueH * pxU) + "px"; tg.style.height = Math.max(24, sig * pxU) + "px";
+      tg.innerHTML = `<span>wt_loss_sig</span><span class="mono">${fmt(sig)}</span>`;
+      document.getElementById("m2DNorm").style.height = (normH * pxU) + "px";
+      document.getElementById("m2DTum").style.height  = (delTumH * pxU) + "px";
+      const dd = document.getElementById("m2DDrop"); dd.style.bottom = (Rstep * pxU) + "px"; dd.style.height = Math.max(24, drop * pxU) + "px";
+      dd.innerHTML = `<span>Drop=${fmt(drop)}</span><span class="mono">×2→${fmt(p_seg,2)}</span>`;
+      document.getElementById("m2SigPill").textContent  = `wt_loss_sig = ${fmt(sig)}`;
+      document.getElementById("m2PsegPill").textContent = `p_seg = ${fmt(p_seg,2)} (${Math.round(p_seg*100)}%)`;
+      document.getElementById("m2TDesc").innerHTML = `At <code>${Math.round(p*100)}%</code> purity and <code>${m2Cur.id}</code>, normal WT = <code>${fmt(normH,2)}</code> and tumor WT = <code>${fmt(tumWH,2)}</code> → gap <code>wt_loss_sig = ${fmt(sig)}</code>.`;
+      document.getElementById("m2DDesc").innerHTML = `A 1-copy loss (<code>2 → 1</code>) drops total DNA to <code>R_step = ${fmt(Rstep)}</code> (drop <code>${fmt(drop)}</code>). Doubling recovers exact biopsy purity <code>p_seg = ${fmt(p_seg,2)}</code>.`;
+      document.getElementById("m2ProofBox").innerHTML = `
+        <div style="font-weight:800;font-size:13px;margin-bottom:8px;">Live Cancellation of Purity <code>p</code> in Diploid Tumors</div>
+        <div class="grid-3 mono small">
+          <div class="step-box" style="display:block;"><div class="muted" style="font-family:inherit;font-weight:700;margin-bottom:3px;">1. Target Gap (B=2)</div>wt_loss_sig = p(2−W)/2<br>= ${fmt(p,2)}·(2−${m2Cur.w})/2 = <strong>${fmt(sig)}</strong></div>
+          <div class="step-box" style="display:block;"><div class="muted" style="font-family:inherit;font-weight:700;margin-bottom:3px;">2. Dipstick Purity</div>p_seg = 2·(1 − R_step)<br>= 2·${fmt(drop)} = <strong>${fmt(p_seg,2)}</strong></div>
+          <div class="step-box ${m2Cur.w===0?'tint-error':'tint-success'}" style="display:block;"><div style="font-family:inherit;font-weight:700;margin-bottom:3px;">3. Divide (p cancels!)</div>w_seg = 2 − 2·${fmt(sig)}/${fmt(p_seg,2)}<br>= <strong>${fmt(w_seg,2)}</strong> (True W=${m2Cur.w})</div>
+        </div>`;
+    }
+    m2P.addEventListener("input", renderM2);
+    document.getElementById("m2CrossLowLOH").onclick = () => { m2P.value = 20; m2Cur = M2_STATES[3]; renderM2Btns(); renderM2(); };
+    document.getElementById("m2CrossHighRet").onclick = () => { m2P.value = 80; m2Cur = M2_STATES[0]; renderM2Btns(); renderM2(); };
+
+    // MODULE 3
+    const M3_STEPS = [
+      { B: 2, L: 1, label: "Diploid (2 → 1, d=1)" },
+      { B: 3, L: 2, label: "Triploid (3 → 2, d=1)" },
+      { B: 4, L: 3, label: "Tetraploid (4 → 3, d=1)" },
+      { B: 4, L: 2, label: "Tetraploid 2-Copy (4 → 2, d=2)" }
+    ];
+    let m3Step = M3_STEPS[2], m3WVal = 2;
+    const m3P = document.getElementById("m3P");
+    function renderM3Controls() {
+      const sw = document.getElementById("m3StepBtns"); sw.innerHTML = "";
+      M3_STEPS.forEach(st => {
+        const b = document.createElement("button"); b.className = "btn" + (st === m3Step ? " active" : ""); b.textContent = st.label;
+        b.onclick = () => { m3Step = st; renderM3Controls(); renderM3(); }; sw.appendChild(b);
+      });
+      const ww = document.getElementById("m3WBtns"); ww.innerHTML = "";
+      [0, 1, 2].forEach(w => {
+        const b = document.createElement("button"); b.className = "btn" + (w === m3WVal ? " active" : "");
+        b.textContent = w === 0 ? "W = 0 (LOH)" : (w === 1 ? "W = 1 (Retained)" : "W = 2 (Balanced)");
+        b.onclick = () => { m3WVal = w; renderM3Controls(); renderM3(); }; ww.appendChild(b);
+      });
+    }
+    (function initTicks() {
+      const wrap = document.getElementById("m3Ticks");
+      for (let v = -2; v <= 4; v++) {
+        const pct = ((v + 2) / 6) * 100;
+        wrap.innerHTML += `<div style="position:absolute;top:38px;left:${pct}%;transform:translateX(-50%);text-align:center;"><div style="width:1px;height:9px;background:var(--muted);margin:0 auto;"></div><span class="mono muted" style="font-size:11.5px;">${v}</span></div>`;
+      }
+    })();
+    function renderM3() {
+      const p = Number(m3P.value) / 100; document.getElementById("m3PLbl").textContent = `${Math.round(p * 100)}%`;
+      const { B, L } = m3Step, d = B - L, W = m3WVal;
+      const baseAvg = 2 * (1 - p) + p * B, sig = (p * (B - W)) / baseAvg, p_seg = (2 * p * d) / baseAvg;
+      const w_seg = 2 - (B - W) / d, w_adj = w_seg + (B - 2);
+      const clampPct = val => Math.max(0, Math.min(100, ((val + 2) / 6) * 100));
+      document.getElementById("m3MarkTrue").style.left = clampPct(W) + "%";
+      document.getElementById("m3LblTrue").textContent = `True W=${W}`;
+      document.getElementById("m3MarkRaw").style.left  = clampPct(w_seg) + "%";
+      document.getElementById("m3LblRaw").textContent  = `raw w_seg=${fmt(w_seg,2)}`;
+      document.getElementById("m3MarkAdj").style.left  = clampPct(w_adj) + "%";
+      document.getElementById("m3LblAdj").textContent  = `w_seg+(B−2)=${fmt(w_adj,2)}`;
+      const badge = document.getElementById("m3StepBadge");
+      badge.textContent = d === 1 ? `Unit Step (d=1): Bias = 2−B = ${2-B}; Adjusted Recovers W=${W}` : `2-Copy Step (d=2): Adjusted = ${fmt(w_adj,2)} vs True W=${W}`;
+      badge.className = "pill " + (d === 1 ? "tint-success" : "tint-error");
+      document.getElementById("m3ProofBox").innerHTML = `
+        <div class="step-box" style="display:block;"><strong>1. Shared factor <code>p / [2(1−p) + p·B]</code>:</strong><div class="mono" style="margin-top:4px;">2·wt_loss_sig = 2·p·(B−W)/[2(1−p)+p·B] = <strong>${fmt(2*sig)}</strong> &nbsp;|&nbsp; p_seg = 2·p·d/[2(1−p)+p·B] = <strong>${fmt(p_seg)}</strong></div></div>
+        <div class="step-box" style="display:block;"><strong>2. Divide (both <code>p</code> and <code>2(1−p) + p·B</code> cancel):</strong><div class="mono" style="margin-top:4px;">w_seg = 2 − (B − W) / d = 2 − (${B} − ${W}) / ${d} = <strong>${fmt(w_seg,2)}</strong></div></div>
+        <div class="step-box ${d===1?'tint-success':'tint-error'}" style="display:block;"><strong>3. Ploidy shift <code>+(B − 2) = +${B - 2}</code>:</strong> ${d === 1
+          ? `With <code>d = 1</code>, raw <code>w_seg</code> has exact shift <code>2 − B = ${2-B}</code>, and <code>w_seg + (B − 2) = <strong>${fmt(w_adj,2)}</strong></code> recovers exact <code>W = ${W}</code>.`
+          : `With <code>d = 2</code> (<code>4 → 2</code>), adding <code>+2</code> gives <code><strong>${fmt(w_adj,2)}</strong></code> — ${W===0 ? 'pushing TRUE LOH (W = 0) to 2.00 (false negative at cutoff 0.50, matching 1/94 TCGA and 1/74 CPTAC-3 empirical sensitivity).' : `overshooting true W = ${W} by +${fmt(w_adj-W,2)} copies.`}`}</div>`;
+    }
+    m3P.addEventListener("input", renderM3);
+
+    // MODULE 4
+    let m4Portal = false;
+    function renderM4() {
+      const btn = document.getElementById("m4PortalBtn");
+      btn.textContent = m4Portal ? "Portal Vision (Hide WT Seam): ON" : "Portal Vision (Hide WT Seam): OFF";
+      btn.className = "btn" + (m4Portal ? " warn-on" : "");
+      const aN = document.getElementById("m4BarANorm"), aT = document.getElementById("m4BarATumW"), bN = document.getElementById("m4BarBNorm");
+      const cA = document.getElementById("m4CellsA"), cB = document.getElementById("m4CellsB");
+      if (m4Portal) {
+        aN.style.height = "66.66%"; aN.style.background = "var(--primary)"; aN.textContent = "All WT Blue 0.67";
+        aT.style.height = "0%"; aT.textContent = "";
+        bN.style.background = "var(--primary)"; bN.textContent = "All WT Blue 0.67";
+        cA.style.opacity = "0.28"; cB.style.opacity = "0.28";
+      } else {
+        aN.style.height = "33.33%"; aN.style.background = "var(--norm)"; aN.textContent = "Norm 0.33";
+        aT.style.height = "33.33%"; aT.textContent = "TumW 0.33";
+        bN.style.background = "var(--norm)"; bN.textContent = "Norm 0.67";
+        cA.style.opacity = "1"; cB.style.opacity = "1";
+      }
+    }
+    document.getElementById("m4PortalBtn").onclick = () => { m4Portal = !m4Portal; renderM4(); };
+
+    // MODULE 5
+    const QUIZ = [
+      { q: "1. A diploid (B=2), 50%-pure tumor amplifies its mutant allele from 1:1 to 6:1 (retaining 1 WT copy). What happens to wt_loss_sig?", opts: ["Increases because VAF rises", "Stays identically 0.25 because mutant copies cancel out", "Drops to 0.00 because R_seg rises"], ans: 1, why: "Correct! Extra mutant copies raise R_seg and VAF in exact inverse proportion so R_seg·(1−VAF) always equals surviving WT/baseline (3/4 = 0.75) → wt_loss_sig stays 0.25." },
+      { q: "2. In a diploid tumor, a large deleted segment elsewhere has R_step = 0.70 (a 30% drop). What biopsy purity does p_seg estimate?", opts: ["30% purity", "60% purity (double the 30% drop)", "70% purity"], ans: 1, why: "Correct! Deleting 1 of 2 copies drops tumor DNA by half, so the biopsy drop is p/2. Doubling 0.30 gives p_seg = 0.60 (60% purity)." },
+      { q: "3. A tetraploid (B=4), balanced 2:2 NO-LOH tumor has a 1-copy deletion elsewhere (4 → 3). What does raw w_seg output?", opts: ["2.00 (retained)", "1.00 (borderline)", "0.00 (false LOH due to exact 2 − B = −2 copy bias)"], ans: 2, why: "Correct! For d = 1, w_seg − W = 2 − B. At B = 4 and W = 2, raw w_seg = 2 + (2 − 4) = 0.00 (deterministic false positive)." },
+      { q: "4. Knowing B = 4, you observe R_seg = 1.00, VAF = 1/3, and R_step = 5/6. Can ANY summary-only formula separate W = 0 from W = 2?", opts: ["Yes — adding +2 always recovers W", "No — Twin A (50%, 2:2, 4→3) and Twin B (20%, 4:0, 4→2) produce identical inputs", "Yes — deeper sequencing resolves them"], ans: 1, why: "Correct! That is Proposition 2: without step multiplicity (L = 3 vs L = 2) or allele-specific BAF/phasing, Twin A and Twin B are observationally identical." }
+    ];
+    const solved = new Set();
+    function renderQuiz() {
+      const wrap = document.getElementById("m5QuizList"); wrap.innerHTML = "";
+      QUIZ.forEach((item, idx) => {
+        const card = document.createElement("div"); card.className = "subcard";
+        card.innerHTML = `<div style="font-weight:700;font-size:13.2px;margin-bottom:6px;">${item.q}</div><div id="qO${idx}"></div><div id="qF${idx}" class="hidden small" style="margin-top:8px;padding:9px 11px;border-radius:8px;"></div>`;
+        wrap.appendChild(card);
+        const ow = card.querySelector(`#qO${idx}`), fb = card.querySelector(`#qF${idx}`);
+        item.opts.forEach((opt, oi) => {
+          const b = document.createElement("button"); b.className = "quiz-opt"; b.textContent = opt;
+          b.onclick = () => {
+            fb.classList.remove("hidden");
+            if (oi === item.ans) { solved.add(idx); fb.className = "small tint-success"; fb.textContent = item.why; }
+            else { fb.className = "small tint-error"; fb.textContent = "Not quite — verify that case in Modules 1–4 or try another option."; }
+            document.getElementById("m5Score").textContent = `${solved.size} / ${QUIZ.length} verified`;
+          };
+          ow.appendChild(b);
+        });
+      });
+    }
+
+    // MODULE 6 (Audited Benchmarks)
+    const AUC_DATA = [
+      { name: "wt_loss_sig (primary, 0 params)", t: 0.843, c: 0.914, m: 0.849 },
+      { name: "w_seg (step-positive subset)", t: 0.852, c: 0.892, m: 0.883 },
+      { name: "B=2, C=2 CN-LOH (wt_loss_sig)", t: 0.777, c: 0.890, m: 0.876 },
+      { name: "Raw Variant VAF", t: 0.694, c: 0.787, m: 0.716 },
+      { name: "Raw .seg Δlog2 alone", t: 0.842, c: 0.793, m: 0.655 }
+    ];
+    const aucWrap = document.getElementById("aucBars");
+    AUC_DATA.forEach(d => {
+      aucWrap.innerHTML += `<div style="margin-bottom:10px;"><div class="between small"><strong>${d.name}</strong><span class="mono">TCGA ${d.t.toFixed(3)} · CPTAC ${d.c.toFixed(3)} · MSK ${d.m.toFixed(3)}</span></div>
+        <div class="track"><div class="fill" style="width:${d.t*100}%;background:var(--primary);"></div></div>
+        <div class="track"><div class="fill" style="width:${d.c*100}%;background:var(--teal);"></div></div>
+        <div class="track"><div class="fill" style="width:${d.m*100}%;background:var(--purple);"></div></div></div>`;
+    });
+    const ML_DATA = [
+      { name: "TCGA B=4 L=2 true-d sens (78/94) | FPR 21/143", val: 0.830, disp: "83.0% (14.7% FPR)", col: "var(--teal)" },
+      { name: "TCGA B=4 L=2 unit-step sens (1/94) | FPR 0/143", val: 0.011, disp: "1.1% (0% FPR)", col: "var(--error)" },
+      { name: "CPTAC B=4 L=2 true-d sens (65/74) | FPR 20/71", val: 0.878, disp: "87.8% (28.2% FPR)", col: "var(--teal)" },
+      { name: "CPTAC B=4 L=2 unit-step sens (1/74) | FPR 0/71", val: 0.014, disp: "1.4% (0% FPR)", col: "var(--error)" },
+      { name: "All-TCGA HGB+sig → MSK step+ (top of 30 ML)", val: 0.872, disp: "AUC 0.872", col: "var(--primary)" },
+      { name: "MSK step+ w_seg (n=1,880; Δ=+0.011 vs HGB+sig, NS)", val: 0.883, disp: "AUC 0.883", col: "var(--purple)" }
+    ];
+    const mlWrap = document.getElementById("mlBars");
+    ML_DATA.forEach(d => {
+      mlWrap.innerHTML += `<div style="margin-bottom:10px;"><div class="between small"><span>${d.name}</span><strong class="mono">${d.disp}</strong></div>
+        <div class="track" style="height:9px;"><div class="fill" style="width:${Math.max(2,d.val*100)}%;background:${d.col};"></div></div></div>`;
+    });
+
+    switchTab("m1");
+    renderM1(); renderM2Btns(); renderM2(); renderM3Controls(); renderM3(); renderM4(); renderQuiz();
+  </script>
+</body>
+</html>

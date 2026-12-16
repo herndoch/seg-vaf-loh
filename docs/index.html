@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>seg-vaf-loh — Interactive Visual Intuition &amp; Identifiability Simulator</title>
+  <title>seg-vaf-loh — Interactive Visual Explainer</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -12,472 +12,401 @@
       --muted: #475569;
       --border: #cbd5e1;
       --primary: #1d4ed8;
-      --primary-light: #dbeafe;
-      --norm-blue: #7dd3fc;
-      --norm-border: #0284c7;
-      --tum-blue: #1d4ed8;
-      --mut-red: #dc2626;
-      --gap-orange: #f97316;
-      --gap-bg: #ffedd5;
-      --ok-bg: #dcfce7;
-      --ok-fg: #166534;
-      --warn-bg: #fef3c7;
-      --warn-fg: #92400e;
-      --err-bg: #fee2e2;
-      --err-fg: #991b1b;
-      --purple-bg: #f3e8ff;
-      --purple-fg: #581c87;
+      --primary-fg: #ffffff;
+      --norm: #0284c7;
+      --success: #15803d;
+      --warning: #c2410c;
+      --error: #dc2626;
+      --purple: #7c3aed;
+      --code-bg: #f1f5f9;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --card: #111827;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --norm: #38bdf8;
+      --success: #22c55e;
+      --warning: #fb923c;
+      --error: #f87171;
+      --purple: #a78bfa;
+      --code-bg: #1e293b;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px 16px 40px;
+      padding: 20px 14px 40px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.48;
     }
-    .wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     }
-    .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-    .badge {
-      font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
-      display: inline-block;
+    .subcard {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px;
     }
-    .badge-primary { background: var(--primary); color: #fff; }
-    .badge-muted { background: #f1f5f9; color: var(--muted); border: 1px solid var(--border); }
-    .badge-link { background: var(--primary-light); color: var(--primary); text-decoration: none; }
-    .badge-link:hover { text-decoration: underline; }
-    h1 { margin: 4px 0 6px; font-size: 24px; line-height: 1.25; }
-    h2 { margin: 0 0 6px; font-size: 16px; }
-    p.sub { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    h1 { margin: 6px 0 4px; font-size: 21px; line-height: 1.25; }
+    .muted { color: var(--muted); font-size: 12.8px; margin: 0; }
+    .small { font-size: 12.6px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.92em;
-      background: #f1f5f9;
+      font-size: 0.91em;
+      background: var(--code-bg);
       padding: 1px 5px;
       border-radius: 4px;
     }
-    .preset-bar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      background: var(--purple-bg); border: 1px solid #c084fc;
-      border-radius: 10px; padding: 10px 12px; margin: 12px 0 16px;
+    .pill {
+      display: inline-block; font-size: 12px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
     }
-    .preset-label { font-size: 12.5px; font-weight: 700; color: var(--purple-fg); }
+    .pill-primary { background: var(--primary); color: var(--primary-fg); }
+    .pill-link {
+      background: color-mix(in srgb, var(--primary) 13%, transparent);
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+      text-decoration: none;
+    }
+    .pill-link:hover { text-decoration: underline; }
+
+    .tint-primary { background: color-mix(in srgb, var(--primary) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+    .tint-norm    { background: color-mix(in srgb, var(--norm) 14%, transparent);    border: 1.5px solid color-mix(in srgb, var(--norm) 55%, transparent); }
+    .tint-warning { background: color-mix(in srgb, var(--warning) 13%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 48%, transparent); }
+    .tint-error   { background: color-mix(in srgb, var(--error) 12%, transparent);   border: 1px solid color-mix(in srgb, var(--error) 45%, transparent); }
+    .tint-purple  { background: color-mix(in srgb, var(--purple) 13%, transparent);  border: 1px solid color-mix(in srgb, var(--purple) 45%, transparent); }
+
     button.btn {
-      font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 8px;
-      border: 1px solid var(--border); background: #fff; color: var(--text);
+      font-size: 12.2px; font-weight: 600; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
       cursor: pointer; transition: all 0.12s ease;
     }
-    button.btn:hover { border-color: var(--primary); color: var(--primary); }
-    button.btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    button.btn-purple { border-color: #9333ea; color: var(--purple-fg); }
-    button.btn-purple:hover { background: #9333ea; color: #fff; }
+    button.btn:hover { border-color: var(--primary); }
+    button.btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    button.btn.danger-on { background: var(--error); color: #fff; border-color: var(--error); }
+    button.btn.warn-on { background: var(--warning); color: #fff; border-color: var(--warning); }
 
-    .sim-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
-    @media (max-width: 820px) { .sim-grid { grid-template-columns: 1fr; } }
-
-    .ctrl-block { margin-bottom: 14px; }
-    .ctrl-title { font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+    .grid-main { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; align-items: stretch; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 780px) {
+      .grid-main, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
     input[type="range"] { width: 100%; accent-color: var(--primary); }
 
-    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-    @media (max-width: 520px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
-    .metric {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 8px; text-align: center;
+    .cell-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
     }
-    .metric-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .metric-val { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 800; margin-top: 3px; }
-    .metric-val.orange { color: #c2410c; }
+    .allele-w { color: var(--primary); }
+    .allele-m { color: var(--error); position: relative; display: inline-block; }
+    .allele-m-crossed { opacity: 0.42; }
+    .allele-m-crossed::after, .allele-m-crossed::before {
+      content: ""; position: absolute; left: -3px; right: -3px; top: 50%;
+      height: 2px; background: var(--error);
+    }
+    .allele-m-crossed::after  { transform: rotate(-28deg); }
+    .allele-m-crossed::before { transform: rotate(28deg); }
 
-    .note {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
-      padding: 11px 13px; font-size: 12.8px; color: var(--muted);
-    }
-    .status-pill {
-      display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px;
-      border-radius: 999px; margin-bottom: 10px;
-    }
-    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
-    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
-    .pill-err { background: var(--err-bg); color: var(--err-fg); }
-
-    /* Live Stacked Bar Panel */
-    .bar-stage {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
-      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .bar-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .toggle-lbl { font-size: 12px; font-weight: 700; color: var(--purple-fg); display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .bar-canvas {
-      position: relative; height: 260px; margin: 10px 8px 6px 44px;
-      border-left: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8;
+      position: relative; height: 224px; margin: 12px 6px 6px 40px;
+      border-left: 2px solid var(--border); border-bottom: 2px solid var(--border);
     }
     .y-tick {
-      position: absolute; left: -42px; font-size: 11px; font-family: ui-monospace, monospace;
-      color: var(--muted); transform: translateY(50%);
+      position: absolute; left: -38px; font-size: 11.5px; color: var(--muted);
+      transform: translateY(50%);
     }
     .baseline-line {
-      position: absolute; left: 0; right: 0; border-top: 2px dashed #334155; z-index: 5;
+      position: absolute; left: 0; right: 0; border-top: 2px dashed var(--text); z-index: 5;
     }
     .baseline-tag {
-      position: absolute; right: 6px; top: -20px; font-size: 11px; font-weight: 700;
-      background: rgba(248, 250, 252, 0.9); color: #334155; padding: 1px 5px; border-radius: 4px;
+      position: absolute; right: 4px; top: -20px; font-size: 11px; font-weight: 700;
+      background: var(--bg); padding: 1px 5px; border-radius: 4px;
     }
     .stack-col {
-      position: absolute; bottom: 0; left: 32px; width: 118px;
+      position: absolute; bottom: 0; left: 22px; width: 92px;
       display: flex; flex-direction: column-reverse;
-      border: 1.5px solid #0f172a; border-bottom: none;
-      background: #fff;
+      border: 1.5px solid var(--text); border-bottom: none; overflow: hidden;
     }
-    .seg {
+    .bar-seg {
       width: 100%; display: flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 700; overflow: hidden; white-space: nowrap;
-      transition: height 0.18s ease, background 0.18s ease;
+      font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden;
+      transition: height 0.2s ease, background-color 0.2s ease;
     }
-    .seg-norm { background: var(--norm-blue); color: #0c4a6e; }
-    .seg-tum  { background: var(--tum-blue); color: #ffffff; }
-    .seg-portal-blue { background: #3b82f6; color: #ffffff; }
-    .seg-mut  { background: var(--mut-red); color: #ffffff; }
-    .orange-gap-box {
-      position: absolute; left: 164px; width: 120px;
-      background: var(--gap-bg); border: 2px dashed var(--gap-orange);
-      border-radius: 6px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; text-align: center;
-      color: #9a3412; font-size: 11.5px; font-weight: 800; padding: 2px 4px;
-      transition: all 0.18s ease; z-index: 4;
+    .gap-box {
+      position: absolute; left: 126px; right: 6px; border-radius: 7px;
+      border: 2px dashed var(--warning);
+      background: color-mix(in srgb, var(--warning) 13%, transparent);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; font-size: 11.5px; font-weight: 800; padding: 2px 4px; z-index: 6;
+      transition: all 0.2s ease;
     }
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); }
-    .leg-item { display: flex; align-items: center; gap: 5px; font-weight: 600; }
-    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
-    .bar-row { margin-bottom: 10px; }
-    .bar-row-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
-    .track { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-bottom: 3px; }
-    .fill { height: 100%; border-radius: 999px; }
+    .metric {
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 8px; text-align: center;
+    }
+    .metric-lbl { font-size: 11.2px; color: var(--muted); font-weight: 700; }
+    .metric-val { font-size: 15.5px; font-weight: 800; margin-top: 2px; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <div class="badges">
-        <span class="badge badge-primary">herndoch/seg-vaf-loh · v0.4.1</span>
-        <span class="badge badge-muted">N = 10,428 Patients · 3 Cohorts · Audited Against E1</span>
-        <a class="badge badge-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub Repo</a>
-        <a class="badge badge-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide &amp; Derivation</a>
+    <!-- Compact Header -->
+    <header class="card">
+      <div class="between">
+        <div class="row">
+          <span class="pill pill-primary">herndoch/seg-vaf-loh · v0.4.1</span>
+          <a class="pill pill-link" href="proof_workbench.html">Full 6-Module Proof Workbench →</a>
+          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide</a>
+          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub Repo</a>
+        </div>
+        <button id="toggleTheme" class="btn">Dark / Light</button>
       </div>
-      <h1>Interactive Stacked-Bar &amp; Twin-Tumor Identifiability Simulator</h1>
-      <p class="sub">
-        Explore how <code>wt_loss_sig</code> and <code>w_seg</code> behave across ploidy, copy states, and purity — and verify <strong>Proposition 2</strong> live by toggling <strong>Twin A</strong> vs. <strong>Twin B</strong> and hiding the blue seam between normal and tumor wild-type DNA.
+      <h1>The Core Idea in One Interactive View</h1>
+      <p class="muted">
+        Click the 5 scenarios below — or drag <strong>Mutant Copies (<code>M</code>)</strong> — to see why mutant gain cancels out of <code>wt_loss_sig</code> and why two opposite tetraploid tumors (<strong>Twin A</strong> vs. <strong>Twin B</strong>) produce identical <code>.seg</code> + VAF summaries.
       </p>
-    </div>
+    </header>
 
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+    <!-- Single-Screen Core Interactive Card -->
+    <main class="card" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- 5 Essential Presets -->
+      <div class="row">
+        <strong class="small">Scenarios:</strong>
+        <button id="p_11"    class="btn preset-btn">1. Diploid 1:1 (NO LOH)</button>
+        <button id="p_41"    class="btn preset-btn">2. Diploid 4:1 Amp (NO LOH)</button>
+        <button id="p_20"    class="btn preset-btn">3. Diploid 2:0 (CN-LOH)</button>
+        <button id="p_twinA" class="btn preset-btn tint-purple">4. Twin A: WGD 2:2 (NO LOH)</button>
+        <button id="p_twinB" class="btn preset-btn tint-purple">5. Twin B: WGD 4:0 (TRUE LOH)</button>
+      </div>
+
+      <!-- Minimal Interactive Sliders & Toggles -->
+      <div class="subcard grid-2 small">
         <div>
-          <h2>1. Interactive DNA Stack &amp; Proposition 2 Simulator</h2>
-          <p class="sub">Research-only summary-data ranking score. Settings outside the package's selectable step window (<code>Δlog₂ ∈ [−0.75, −0.15]</code>) are explicitly flagged.</p>
+          <div class="between"><strong>Mutant Copies in Tumor (<code>M</code>) — drag to test cancellation</strong><span id="mLbl" class="mono" style="color:var(--error);font-weight:800;">1</span></div>
+          <input id="mSlider" type="range" min="1" max="6" value="1" />
         </div>
-        <span id="statusPill" class="status-pill pill-ok">—</span>
+        <div class="row" style="justify-content:flex-end;">
+          <button id="crossBtn" class="btn">Cross Out Mutant M's: OFF</button>
+          <button id="portalBtn" class="btn">Portal View (Hide WT Seam): OFF</button>
+        </div>
       </div>
 
-      <div class="preset-bar">
-        <span class="preset-label">Proposition 2 Exact Twins (B = 4):</span>
-        <button id="presetA" class="btn btn-purple">Twin A: 2:2 NO LOH (50% pure, 4→3 step)</button>
-        <button id="presetB" class="btn btn-purple">Twin B: 4:0 TRUE LOH (20% pure, 4→2 step)</button>
-        <button id="presetDiploidAmp" class="btn">Diploid 4:1 Amp NO LOH</button>
-        <button id="presetDiploidCN" class="btn">Diploid 2:0 CN-LOH</button>
-      </div>
-
-      <div class="sim-grid">
-        <div>
-          <div class="ctrl-block">
-            <div class="ctrl-title">Genome Baseline &amp; Observed Deletion Step (<code>B → L</code>)</div>
-            <div id="ploidyBtns" class="btn-row"></div>
-          </div>
-          <div class="ctrl-block">
-            <div class="ctrl-title">True Local Tumor Copies (Mutant <code>M</code> : Wild-Type <code>W</code>)</div>
-            <div id="stateBtns" class="btn-row"></div>
-          </div>
-          <div class="ctrl-block">
-            <div class="slider-head">
-              <span>Tumor Purity (<code>p</code>)</span>
-              <span id="purityLbl" style="font-family: ui-monospace, monospace;">50%</span>
+      <!-- Side-by-Side Cells & Stacked Bar -->
+      <div class="grid-main">
+        <!-- Left: Cell Dish + Explanation -->
+        <div class="subcard" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div>
+            <div class="between" style="margin-bottom:4px;">
+              <strong id="scenarioTitle" style="font-size:14px;"></strong>
+              <span id="truthBadge" class="pill"></span>
             </div>
-            <input id="puritySlider" type="range" min="20" max="85" step="5" value="50" />
+            <p id="scenarioSub" class="muted"></p>
           </div>
 
-          <div class="metrics">
-            <div class="metric">
-              <div class="metric-lbl">R_seg / VAF</div>
-              <div id="outObs" class="metric-val">—</div>
+          <div id="dishWrap" style="display:flex;flex-direction:column;gap:10px;transition:opacity 0.2s;">
+            <div>
+              <div class="muted" style="font-weight:700;margin-bottom:5px;">Normal Stroma Cells (2 wild-type W each)</div>
+              <div id="normDish" class="row"></div>
             </div>
-            <div class="metric">
-              <div class="metric-lbl">Orange Gap (wt_loss_sig)</div>
-              <div id="outSig" class="metric-val orange">—</div>
-            </div>
-            <div class="metric">
-              <div class="metric-lbl">w_seg (raw)</div>
-              <div id="outW" class="metric-val">—</div>
-            </div>
-            <div class="metric">
-              <div class="metric-lbl">w_seg_ploidy</div>
-              <div id="outWp" class="metric-val">—</div>
+            <div>
+              <div class="muted" style="font-weight:700;margin-bottom:5px;">Tumor Cells (<span id="tumDesc" class="mono"></span>)</div>
+              <div id="tumDish" class="row"></div>
             </div>
           </div>
 
-          <div id="simNote" class="note"></div>
+          <div id="takeawayBox" class="small" style="padding:10px 12px;border-radius:9px;"></div>
         </div>
 
-        <!-- Live Stacked-Bar Stage -->
-        <div class="bar-stage">
-          <div class="bar-header">
-            <strong style="font-size:13px;">Live DNA Copy Stack (Relative to Baseline = 1.00)</strong>
-            <label class="toggle-lbl">
-              <input id="portalToggle" type="checkbox" />
-              Portal View (hide blue seam)
-            </label>
-          </div>
-          <div class="bar-canvas" id="barCanvas">
-            <div class="y-tick" style="bottom: 0%;">0.00</div>
-            <div class="y-tick" style="bottom: 25%;">0.50</div>
-            <div class="y-tick" style="bottom: 50%;">1.00</div>
-            <div class="y-tick" style="bottom: 75%;">1.50</div>
-            <div class="y-tick" style="bottom: 100%;">2.00</div>
-            <div class="baseline-line" style="bottom: 50%;">
-              <span class="baseline-tag">1.00 = Genome Baseline</span>
+        <!-- Right: Stacked DNA Bar -->
+        <div class="subcard" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <strong class="small">DNA Mixture Relative to Baseline = 1.00</strong>
+          <div class="bar-canvas">
+            <div class="y-tick mono" style="bottom:0%;">0.0</div>
+            <div class="y-tick mono" style="bottom:25%;">0.5</div>
+            <div class="y-tick mono" style="bottom:50%;font-weight:800;color:var(--text);">1.0</div>
+            <div class="y-tick mono" style="bottom:75%;">1.5</div>
+            <div class="y-tick mono" style="bottom:100%;">2.0</div>
+            <div class="baseline-line" style="bottom:50%;"><span class="baseline-tag">1.00 Baseline</span></div>
+            <div class="stack-col">
+              <div id="barNorm" class="bar-seg" style="background:var(--norm);"></div>
+              <div id="barTumW" class="bar-seg" style="background:var(--primary);"></div>
+              <div id="barMut"  class="bar-seg" style="background:var(--error);"></div>
             </div>
-            <div class="stack-col" id="stackCol">
-              <div id="segNorm" class="seg seg-norm"></div>
-              <div id="segTum" class="seg seg-tum"></div>
-              <div id="segMut" class="seg seg-mut"></div>
-            </div>
-            <div id="orangeGap" class="orange-gap-box"></div>
+            <div id="barGap" class="gap-box"></div>
           </div>
-          <div class="legend" id="barLegend">
-            <span class="leg-item"><span class="swatch" style="background:var(--norm-blue);border:1px solid var(--norm-border);"></span>Normal Stroma WT</span>
-            <span class="leg-item"><span class="swatch" style="background:var(--tum-blue);"></span>Tumor WT</span>
-            <span class="leg-item"><span class="swatch" style="background:var(--mut-red);"></span>Tumor Mutant</span>
-            <span class="leg-item"><span class="swatch" style="background:var(--gap-bg);border:1.5px dashed var(--gap-orange);"></span>Orange Gap (wt_loss_sig)</span>
+          <div class="row muted" style="margin-top:8px;">
+            <span><span class="swatch" style="background:var(--norm)"></span>Normal WT</span>
+            <span><span class="swatch" style="background:var(--primary)"></span>Tumor WT</span>
+            <span><span class="swatch" style="background:var(--error)"></span>Tumor Mutant</span>
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="two-col">
-      <div class="card">
-        <h2>2. Audited Primary E1 ROC AUC (N = 10,428)</h2>
-        <p class="sub" style="margin-bottom:12px;">TCGA (6,485) · CPTAC-3 (1,425) · MSK-IMPACT (2,518). In pooled TCGA, raw <code>.seg</code> matches AUC (0.842; AP 0.841) but fails on CN-LOH (AUC 0.641).</p>
-        <div id="aucBars"></div>
+      <!-- 4 Live Readout Metrics -->
+      <div class="grid-4">
+        <div class="metric">
+          <div class="metric-lbl">Observed R_seg / VAF</div>
+          <div id="outObs" class="metric-val mono">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">wt_loss_sig (Orange Gap)</div>
+          <div id="outSig" class="metric-val mono" style="color:var(--warning);">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">p_seg (Purity Dipstick)</div>
+          <div id="outPseg" class="metric-val mono">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">w_seg → w_seg_ploidy</div>
+          <div id="outW" class="metric-val mono">—</div>
+        </div>
       </div>
-      <div class="card">
-        <h2>3. Direct B=4 Step Trade-Off &amp; Step+ MSK Transfer</h2>
-        <p class="sub" style="margin-bottom:12px;">Observed <code>L = 2</code> sensitivity vs. false-positive cost, plus 30-model TCGA→MSK step-positive range (<code>0.657–0.872</code>).</p>
-        <div id="mlBars"></div>
+    </main>
+
+    <!-- Link to Full 6-Module Workbench -->
+    <footer class="card between">
+      <div>
+        <strong class="small">Want the full step-by-step algebraic proofs, WGD ruler, check-yourself lab &amp; audited 10,428-patient benchmarks?</strong>
+        <p class="muted">Every derivation written out without <code>D(x)</code> shorthand, plus interactive purity dipstick and Proposition 2 split-screen.</p>
       </div>
-    </div>
+      <a class="pill pill-primary" style="padding:8px 14px;text-decoration:none;font-size:12.8px;" href="proof_workbench.html">
+        Open Full 6-Module Proof Workbench →
+      </a>
+    </footer>
   </div>
 
   <script>
-    const PLOIDIES = [
-      { B: 2, L: 1, label: "Diploid (2 → 1)" },
-      { B: 3, L: 2, label: "Triploid (3 → 2)" },
-      { B: 4, L: 3, label: "B=4 Unit Step (4 → 3)" },
-      { B: 4, L: 2, label: "B=4 2-Copy Step (4 → 2)" }
-    ];
-    const STATES = [
-      { id: "1:1", label: "1:1 Retained (W=1)", m: 1, w: 1 },
-      { id: "4:1", label: "4:1 Amp Retained (W=1)", m: 4, w: 1 },
-      { id: "1:0", label: "1:0 Del LOH (W=0)", m: 1, w: 0 },
-      { id: "2:0", label: "2:0 CN-LOH (W=0)", m: 2, w: 0 },
-      { id: "4:0", label: "4:0 Amp LOH (W=0)", m: 4, w: 0 },
-      { id: "2:2", label: "2:2 Balanced (W=2)", m: 2, w: 2 }
-    ];
+    function cleanZero(x) { return Math.abs(x) < 1e-9 ? 0 : x; }
+    function fmt(x, d = 3) { return cleanZero(x).toFixed(d); }
 
-    let curP = PLOIDIES[2];
-    let curS = STATES[5];
-
-    function renderGroup(id, items, active, onPick) {
-      const el = document.getElementById(id);
-      el.innerHTML = "";
-      items.forEach(it => {
-        const b = document.createElement("button");
-        b.className = "btn" + (it === active ? " active" : "");
-        b.textContent = it.label;
-        b.onclick = () => onPick(it);
-        el.appendChild(b);
-      });
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.documentElement.classList.add("dark");
     }
+    document.getElementById("toggleTheme").onclick = () => document.documentElement.classList.toggle("dark");
 
-    function updateSim() {
-      const p = Number(document.getElementById("puritySlider").value) / 100;
-      const portalMode = document.getElementById("portalToggle").checked;
-      document.getElementById("purityLbl").textContent = Math.round(p * 100) + "%";
+    const PRESETS = {
+      p_11:    { id: "p_11",    title: "Diploid 1:1 — Heterozygous (NO LOH)",        nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 1, note: "Drag Mutant M from 1 → 6: R_seg and VAF both jump, yet R_seg·(1−VAF) stays 3/4 and wt_loss_sig stays locked at 0.250." },
+      p_41:    { id: "p_41",    title: "Diploid 4:1 — Amplified Mutant (NO LOH)",     nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 4, note: "Extra mutant copies stack Red on top of the bar without touching Blue WT height. Crossing out M leaves the exact same 3 W / 4 (wt_loss_sig = 0.250, w_seg = 1.00)." },
+      p_20:    { id: "p_20",    title: "Diploid 2:0 — Copy-Neutral LOH (TRUE LOH)",   nNorm: 1, nTum: 1, B: 2, L: 1, W: 0, M: 2, note: "Total DNA looks neutral (R_seg = 1.00), so raw .seg misses it completely. Crossing out M leaves only the normal cell's 2 W / 4 (wt_loss_sig = 0.500, w_seg = 0.00)." },
+      p_twinA: { id: "p_twinA", title: "Twin A — Tetraploid 2:2 (NO LOH, 50% pure)",   nNorm: 1, nTum: 1, B: 4, L: 3, W: 2, M: 2, note: "Toggle Portal View ON, then switch between Twin A and Twin B: both yield R_seg=1.00, VAF=0.333, wt_loss_sig=0.333, p_seg=0.333, w_seg=0.00, w_seg_ploidy=2.00!" },
+      p_twinB: { id: "p_twinB", title: "Twin B — Tetraploid 4:0 (TRUE LOH, 20% pure)", nNorm: 4, nTum: 1, B: 4, L: 2, W: 0, M: 4, note: "Opposite biology (W = 0 vs Twin A's W = 2), yet 100% identical portal summary numbers. Because the portal hides the Normal-vs-Tumor WT seam, no summary-only formula separates them." }
+    };
 
-      const { B, L } = curP;
-      const d = B - L;
-      const C = curS.m + curS.w;
-      const baseDenom = 2 * (1 - p) + p * B;
-      const locDenom  = 2 * (1 - p) + p * C;
-      const stepDenom = 2 * (1 - p) + p * L;
+    let cur = { ...PRESETS.p_11 };
+    let crossed = false;
+    let portalView = false;
+    const mSlider = document.getElementById("mSlider");
 
-      const R = locDenom / baseDenom;
-      const Rstep = stepDenom / baseDenom;
-      const dlog2Step = Math.log2(Rstep);
-      const inStepWindow = (dlog2Step >= -0.75 - 1e-12) && (dlog2Step <= -0.15 + 1e-12);
+    function render() {
+      const { nNorm, nTum, B, L, W, M } = cur;
+      const C = M + W, d = B - L;
+      const p = nTum / (nNorm + nTum);
+      const baseTotal = 2 * nNorm + B * nTum;
+      const locTotal  = 2 * nNorm + C * nTum;
+      const wtTotal   = 2 * nNorm + W * nTum;
+      const mutTotal  = M * nTum;
+      const stepTotal = 2 * nNorm + L * nTum;
 
-      const normH = (2 * (1 - p)) / baseDenom;
-      const tumWH = (p * curS.w) / baseDenom;
-      const mutH  = (p * curS.m) / baseDenom;
-      const blueH = normH + tumWH;
-
-      const vaf = (p * curS.m) / locDenom;
-      const sig = 1 - R * (1 - vaf);
+      const R_seg = locTotal / baseTotal;
+      const VAF   = mutTotal / locTotal;
+      const sig   = 1 - R_seg * (1 - VAF);
+      const Rstep = stepTotal / baseTotal;
       const p_seg = 2 * (1 - Rstep);
       const w_seg = 2 - (2 * sig) / p_seg;
-      const w_p = w_seg + (B - 2);
+      const w_adj = w_seg + (B - 2);
 
-      document.getElementById("outObs").textContent = `${R.toFixed(2)} / ${vaf.toFixed(3)}`;
-      document.getElementById("outSig").textContent = sig.toFixed(3);
-      document.getElementById("outW").textContent = inStepWindow ? w_seg.toFixed(2) : `NaN (${w_seg.toFixed(2)})`;
-      document.getElementById("outWp").textContent = inStepWindow ? w_p.toFixed(2) : `NaN (${w_p.toFixed(2)})`;
+      mSlider.value = M;
+      document.getElementById("mLbl").textContent = M;
+      document.getElementById("scenarioTitle").textContent = cur.title;
+      document.getElementById("scenarioSub").innerHTML =
+        `Purity <code>${Math.round(p*100)}%</code> (${nNorm} normal + ${nTum} tumor) · Baseline <code>B = ${B}</code> (${baseTotal} copies) · Step elsewhere <code>${B} → ${L}</code>`;
 
-      // Update live stacked bar (max y = 2.00 = 260px -> 130px per 1.00 unit)
-      const pxPerUnit = 130;
-      const segNorm = document.getElementById("segNorm");
-      const segTum  = document.getElementById("segTum");
-      const segMut  = document.getElementById("segMut");
+      const badge = document.getElementById("truthBadge");
+      badge.textContent = W === 0 ? "True State: LOH (W = 0)" : `True State: Retained (W = ${W})`;
+      badge.className = "pill " + (W === 0 ? "tint-error" : "tint-primary");
 
-      if (portalMode) {
-        segNorm.className = "seg seg-portal-blue";
-        segNorm.style.height = Math.min(260, blueH * pxPerUnit) + "px";
-        segNorm.textContent = blueH > 0.14 ? `All WT Blue ${blueH.toFixed(2)}` : "";
-        segTum.style.height = "0px";
-        segTum.textContent = "";
-      } else {
-        segNorm.className = "seg seg-norm";
-        segNorm.style.height = Math.min(260, normH * pxPerUnit) + "px";
-        segNorm.textContent = normH > 0.14 ? `Norm WT ${normH.toFixed(2)}` : "";
-        segTum.className = "seg seg-tum";
-        segTum.style.height = Math.min(260, tumWH * pxPerUnit) + "px";
-        segTum.textContent = tumWH > 0.14 ? `Tum WT ${tumWH.toFixed(2)}` : "";
+      document.getElementById("tumDesc").textContent = `${W} W + ${M} M`;
+
+      const nd = document.getElementById("normDish"); nd.innerHTML = "";
+      for (let i = 0; i < nNorm; i++) nd.innerHTML += `<div class="cell-pill tint-norm mono">W &nbsp; W</div>`;
+      const td = document.getElementById("tumDish"); td.innerHTML = "";
+      for (let i = 0; i < nTum; i++) {
+        let s = [];
+        for (let k = 0; k < W; k++) s.push(`<span class="allele-w">W</span>`);
+        for (let k = 0; k < M; k++) s.push(`<span class="allele-m ${crossed ? 'allele-m-crossed' : ''}">M</span>`);
+        td.innerHTML += `<div class="cell-pill tint-primary mono">${s.join("")}</div>`;
       }
-      segMut.style.height = Math.min(260 - Math.min(260, blueH * pxPerUnit), mutH * pxPerUnit) + "px";
-      segMut.textContent = mutH > 0.14 ? `Mut ${mutH.toFixed(2)}` : "";
+      document.getElementById("dishWrap").style.opacity = portalView ? "0.28" : "1";
 
-      // Orange gap box between top of blue (blueH) and 1.00 baseline
-      const gapEl = document.getElementById("orangeGap");
-      if (sig > 0.01) {
-        gapEl.style.display = "flex";
-        gapEl.style.bottom = (blueH * pxPerUnit) + "px";
-        gapEl.style.height = Math.max(24, sig * pxPerUnit) + "px";
-        gapEl.innerHTML = `<span>Orange Gap</span><span>${sig.toFixed(3)}</span>`;
-      } else {
-        gapEl.style.display = "none";
-      }
+      const tk = document.getElementById("takeawayBox");
+      tk.className = "small " + (cur.id.startsWith("p_twin") ? "tint-purple" : "tint-warning");
+      tk.innerHTML = `<strong>Key insight:</strong> ${cur.note}`;
 
-      const pill = document.getElementById("statusPill");
-      const note = document.getElementById("simNote");
-      if (!inStepWindow) {
-        pill.textContent = `OUTSIDE STEP WINDOW (Δlog₂ = ${dlog2Step.toFixed(3)})`;
-        pill.className = "status-pill pill-warn";
-        note.innerHTML = `<strong>Step-window guardrail:</strong> At <code>p = ${Math.round(p*100)}%</code> and <code>${B} → ${L}</code>, the deletion step has <code>Δlog₂ = ${dlog2Step.toFixed(3)}</code>, outside <code>seg-vaf-loh</code>'s default selectable window <code>[−0.75, −0.15]</code>. The package returns <code>wt_loss_sig = ${sig.toFixed(3)}</code> and <code>w_seg = NaN</code> (algebraic values shown in parentheses).`;
-      } else if (d === 1) {
-        pill.textContent = `UNIT STEP (d=1): w_seg_ploidy = ${w_p.toFixed(2)} (True W = ${curS.w})`;
-        pill.className = "status-pill pill-ok";
-        note.innerHTML = `<strong>Single-copy deletion step (${B} → ${L}):</strong> <code>p_seg = ${p_seg.toFixed(3)}</code>. Raw diploid <code>w_seg = ${w_seg.toFixed(2)}</code> has exact bias <code>2 − B = ${2 - B}</code>, while ploidy-adjusted <code>w_seg + (B − 2) = ${w_p.toFixed(2)}</code> recovers true <code>W = ${curS.w}</code>.`;
+      const pxU = 112;
+      const normH = (2 * nNorm) / baseTotal, tumWH = (W * nTum) / baseTotal, mutH = (M * nTum) / baseTotal;
+      const blueH = normH + tumWH;
+      const bN = document.getElementById("barNorm"), bT = document.getElementById("barTumW"), bM = document.getElementById("barMut"), bG = document.getElementById("barGap");
+      if (portalView) {
+        bN.style.height = Math.min(224, blueH * pxU) + "px";
+        bN.style.background = "var(--primary)";
+        bN.textContent = blueH > 0.16 ? `All WT ${fmt(blueH,2)}` : "";
+        bT.style.height = "0px"; bT.textContent = "";
       } else {
-        const outcome = curS.w === 0
-          ? `overcorrects true LOH (<code>W = 0</code>) to <code>${w_p.toFixed(2)}</code> (false negative at cutoff 0.50)`
-          : `shifts wild-type retained state (<code>W = ${curS.w}</code>) to <code>${w_p.toFixed(2)}</code>`;
-        pill.textContent = `2-COPY STEP (d=2): w_seg_ploidy = ${w_p.toFixed(2)} vs True W = ${curS.w}`;
-        pill.className = "status-pill pill-err";
-        note.innerHTML = `<strong>Two-copy deletion step (4 → 2):</strong> <code>p_seg = ${p_seg.toFixed(3)}</code>. Because <code>d = B − L = 2</code>, unit-step <code>w_seg + (B − 2)</code> ${outcome}. Toggle <strong>Portal View</strong> and switch between Twin A and Twin B to see why they are 100% indistinguishable!`;
+        bN.style.height = Math.min(224, normH * pxU) + "px";
+        bN.style.background = "var(--norm)";
+        bN.textContent = normH > 0.16 ? `Norm ${fmt(normH,2)}` : "";
+        bT.style.height = Math.min(224, tumWH * pxU) + "px";
+        bT.style.background = "var(--primary)";
+        bT.textContent = tumWH > 0.16 ? `TumW ${fmt(tumWH,2)}` : "";
       }
+      bM.style.height = crossed ? "0px" : Math.min(224 - Math.min(224, blueH * pxU), mutH * pxU) + "px";
+      bM.textContent  = (!crossed && mutH > 0.16) ? `Mut ${fmt(mutH,2)}` : "";
+
+      if (sig > 0.005) {
+        bG.style.display = "flex"; bG.style.bottom = (blueH * pxU) + "px"; bG.style.height = Math.max(26, sig * pxU) + "px";
+        bG.innerHTML = `<span>wt_loss_sig</span><span class="mono">${fmt(sig)}</span>`;
+      } else { bG.style.display = "none"; }
+
+      document.getElementById("outObs").textContent  = `${fmt(R_seg,2)} / ${fmt(VAF)}`;
+      document.getElementById("outSig").textContent  = fmt(sig);
+      document.getElementById("outPseg").textContent = `${fmt(p_seg)} (d=${d})`;
+      document.getElementById("outW").textContent    = `${fmt(w_seg,2)} → ${fmt(w_adj,2)}`;
+
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("active", b.id === cur.id));
+      const cb = document.getElementById("crossBtn");
+      cb.textContent = crossed ? "Cross Out Mutant M's: ON" : "Cross Out Mutant M's: OFF";
+      cb.className = "btn" + (crossed ? " danger-on" : "");
+      const pb = document.getElementById("portalBtn");
+      pb.textContent = portalView ? "Portal View (Hide WT Seam): ON" : "Portal View (Hide WT Seam): OFF";
+      pb.className = "btn" + (portalView ? " warn-on" : "");
     }
 
-    function renderControls() {
-      renderGroup("ploidyBtns", PLOIDIES, curP, x => { curP = x; renderControls(); updateSim(); });
-      renderGroup("stateBtns", STATES, curS, x => { curS = x; renderControls(); updateSim(); });
-    }
-
-    document.getElementById("presetA").onclick = () => {
-      curP = PLOIDIES[2]; curS = STATES[5];
-      document.getElementById("puritySlider").value = 50;
-      renderControls(); updateSim();
-    };
-    document.getElementById("presetB").onclick = () => {
-      curP = PLOIDIES[3]; curS = STATES[4];
-      document.getElementById("puritySlider").value = 20;
-      renderControls(); updateSim();
-    };
-    document.getElementById("presetDiploidAmp").onclick = () => {
-      curP = PLOIDIES[0]; curS = STATES[1];
-      document.getElementById("puritySlider").value = 50;
-      renderControls(); updateSim();
-    };
-    document.getElementById("presetDiploidCN").onclick = () => {
-      curP = PLOIDIES[0]; curS = STATES[3];
-      document.getElementById("puritySlider").value = 50;
-      renderControls(); updateSim();
-    };
-    document.getElementById("puritySlider").addEventListener("input", updateSim);
-    document.getElementById("portalToggle").addEventListener("change", updateSim);
-
-    const AUC_DATA = [
-      { name: "wt_loss_sig (primary, 0 params)", t: 0.843, c: 0.914, m: 0.849 },
-      { name: "w_seg (step-positive subset)", t: 0.852, c: 0.892, m: 0.883 },
-      { name: "B=2, C=2 CN-LOH (wt_loss_sig)", t: 0.777, c: 0.890, m: 0.876 },
-      { name: "Raw Variant VAF", t: 0.694, c: 0.787, m: 0.716 },
-      { name: "Raw .seg Δlog2 alone", t: 0.842, c: 0.793, m: 0.655 }
-    ];
-    const aucWrap = document.getElementById("aucBars");
-    AUC_DATA.forEach(d => {
-      aucWrap.innerHTML += `
-        <div class="bar-row">
-          <div class="bar-row-head">
-            <strong>${d.name}</strong>
-            <span style="font-family:ui-monospace,monospace;">TCGA ${d.t.toFixed(3)} · CPTAC ${d.c.toFixed(3)} · MSK ${d.m.toFixed(3)}</span>
-          </div>
-          <div class="track"><div class="fill" style="width:${d.t*100}%;background:#2563eb;"></div></div>
-          <div class="track"><div class="fill" style="width:${d.c*100}%;background:#0d9488;"></div></div>
-          <div class="track"><div class="fill" style="width:${d.m*100}%;background:#7c3aed;"></div></div>
-        </div>`;
+    Object.keys(PRESETS).forEach(id => {
+      document.getElementById(id).onclick = () => { cur = { ...PRESETS[id] }; render(); };
     });
+    mSlider.addEventListener("input", () => { cur.M = Number(mSlider.value); render(); });
+    document.getElementById("crossBtn").onclick  = () => { crossed = !crossed; render(); };
+    document.getElementById("portalBtn").onclick = () => { portalView = !portalView; render(); };
 
-    const ML_DATA = [
-      { name: "TCGA B=4 L=2 true-d sens (78/94) | FPR 21/143", val: 0.830, disp: "83.0% (14.7% FPR)", col: "#0d9488" },
-      { name: "TCGA B=4 L=2 unit-step sens (1/94) | FPR 0/143", val: 0.011, disp: "1.1% (0% FPR)", col: "#dc2626" },
-      { name: "CPTAC B=4 L=2 true-d sens (65/74) | FPR 20/71", val: 0.878, disp: "87.8% (28.2% FPR)", col: "#0d9488" },
-      { name: "CPTAC B=4 L=2 unit-step sens (1/74) | FPR 0/71", val: 0.014, disp: "1.4% (0% FPR)", col: "#dc2626" },
-      { name: "All-TCGA HGB+sig → MSK step+ (top of 30 ML)", val: 0.872, disp: "AUC 0.872", col: "#2563eb" },
-      { name: "MSK step+ w_seg (n=1,880; Δ=+0.011 vs HGB+sig, NS)", val: 0.883, disp: "AUC 0.883", col: "#7c3aed" }
-    ];
-    const mlWrap = document.getElementById("mlBars");
-    ML_DATA.forEach(d => {
-      mlWrap.innerHTML += `
-        <div class="bar-row">
-          <div class="bar-row-head">
-            <span>${d.name}</span>
-            <strong style="font-family:ui-monospace,monospace;">${d.disp}</strong>
-          </div>
-          <div class="track" style="height:9px;"><div class="fill" style="width:${Math.max(2,d.val*100)}%;background:${d.col};"></div></div>
-        </div>`;
-    });
-
-    renderControls();
-    updateSim();
+    render();
   </script>
 </body>
 </html>

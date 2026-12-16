@@ -12,7 +12,7 @@
 
 ## Visual Intuition & Worked Examples
 
-Full worked guide (cell diagrams, stacked-bar atlas, and explicit derivation): **[`docs/INTUITION.md`](docs/INTUITION.md)** · Interactive browser simulator: **[`herndoch.github.io/seg-vaf-loh`](https://herndoch.github.io/seg-vaf-loh/)** ([`docs/index.html`](docs/index.html))
+Worked guide (cell diagrams, stacked-bar atlas, and explicit derivation): **[`docs/INTUITION.md`](docs/INTUITION.md)** · Interactive explainer: **[`herndoch.github.io/seg-vaf-loh`](https://herndoch.github.io/seg-vaf-loh/)** ([`docs/index.html`](docs/index.html)) · Full 6-module proof workbench: **[`proof_workbench.html`](https://herndoch.github.io/seg-vaf-loh/proof_workbench.html)** ([`docs/proof_workbench.html`](docs/proof_workbench.html))
 
 ```text
 50% purity (1 normal cell + 1 diploid tumor cell) -> Baseline = (W W) + (W W) = 4 copies
