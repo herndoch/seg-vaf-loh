@@ -1,6 +1,6 @@
 # Visual Intuition, Worked Examples & Explicit Derivation
 
-This guide pairs cell-level copy accounting (ASCII diagrams + vector figures) with the explicit step-by-step derivation of `wt_loss_sig`, `w_seg`, and Proposition 2 (joint `(B, L)` non-identifiability). Interactive browser simulator: **[`herndoch.github.io/seg-vaf-loh`](https://herndoch.github.io/seg-vaf-loh/)** (or open [`docs/index.html`](index.html) locally).
+This guide pairs cell-level copy accounting (ASCII diagrams + vector figures) with the explicit step-by-step derivation of `wt_loss_sig`, `w_seg`, and Proposition 2 (joint `(B, L)` non-identifiability). Live browser interactive explainer: **[Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[Full 6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)**.
 
 ![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](cell_drawing_intuition.png)
 
@@ -209,8 +209,8 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
 
 ## 5. Interactive Explainers & Demo
 
-- **Minimal Interactive Explainer:** **[https://herndoch.github.io/seg-vaf-loh/](https://herndoch.github.io/seg-vaf-loh/)** ([`docs/index.html`](index.html)) — single-screen cell dish + stacked bar covering amplification cancellation and Twin A vs. Twin B with a **Portal View** toggle.
-- **Full 6-Module Interactive Proof Workbench:** **[https://herndoch.github.io/seg-vaf-loh/proof_workbench.html](https://herndoch.github.io/seg-vaf-loh/proof_workbench.html)** ([`docs/proof_workbench.html`](proof_workbench.html)) — complete interactive derivations (cancellation, `p_seg` dipstick, WGD `2 − B` ruler, Proposition 2 split-screen, check-yourself lab, and audited `N = 10,428` benchmarks; zero external dependencies).
+- **Minimal Interactive Explainer:** **[Launch in Browser](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** ([`docs/index.html`](index.html)) — single-screen cell dish + stacked bar covering amplification cancellation and Twin A vs. Twin B with a **Portal View** toggle.
+- **Full 6-Module Interactive Proof Workbench:** **[Launch in Browser](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** ([`docs/proof_workbench.html`](proof_workbench.html)) — complete interactive derivations (cancellation, `p_seg` dipstick, WGD `2 − B` ruler, Proposition 2 split-screen, check-yourself lab, and audited `N = 10,428` benchmarks; zero external dependencies).
 - **Reproducible Python Demo:**
   ```bash
   python examples/run_synthetic_demo.py

@@ -4,9 +4,9 @@
 
 **Rank driver-locus loss of heterozygosity (LOH) using only standard copy-number segments (`.seg`) and somatic mutation VAFs — no BAMs or germline SNPs required.**
 
-**[Interactive Explainer](https://herndoch.github.io/seg-vaf-loh/)** · **[6-Module Proof Workbench](https://herndoch.github.io/seg-vaf-loh/proof_workbench.html)** · **[Visual Guide (`docs/INTUITION.md`)](docs/INTUITION.md)** · **[Audited Benchmarks (`docs/BENCHMARKS.md`)](docs/BENCHMARKS.md)**
+**▶ [Launch Live Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** · **[Visual Guide (`docs/INTUITION.md`)](docs/INTUITION.md)** · **[Audited Benchmarks (`docs/BENCHMARKS.md`)](docs/BENCHMARKS.md)**
 
-![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](docs/cell_drawing_intuition.png)
+[![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](docs/cell_drawing_intuition.png)](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)
 
 > *Research-only ranking tool (`v0.4.1`): designed to enrich for LOH in summary cohorts (e.g., GENIE / cBioPortal) when BAMs or germline BAFs are unavailable — not a clinical caller, aneuploid wild-type copy counter, or prevalence estimator. When raw BAMs/BAFs exist, use FACETS, ASCAT, ABSOLUTE, or PureCN.*
 
@@ -36,7 +36,7 @@ Whole-genome doubling limit (Proposition 2, B = 4):
   -> Identical summary .seg + VAF inputs despite opposite true wild-type states (W = 2 vs W = 0).
 ```
 
-See **[`docs/INTUITION.md`](docs/INTUITION.md)** for the stacked-bar visual atlas and step-by-step derivation, or try the **[live interactive explainer](https://herndoch.github.io/seg-vaf-loh/)**.
+See **[`docs/INTUITION.md`](docs/INTUITION.md)** for the stacked-bar visual atlas and step-by-step derivation, or open the **[live interactive explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)**.
 
 ---
 
