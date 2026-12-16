@@ -12,9 +12,11 @@ Let $p \in (0, 1]$ be cellular tumor purity, $C = M + W$ local tumor total copy 
 
 $$R_{\mathrm{seg}} = \frac{D(C)}{D(B)} = 1 + \alpha(C - B), \qquad R_{\mathrm{seg}}\cdot\mathrm{VAF} = \alpha M$$
 
-$$\mathrm{wt\_loss\_sig} = 1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = \alpha(B - W) = \frac{p(B - W)}{2(1 - p) + pB}$$
+Denoting `wt_loss_sig` as $S_{\mathrm{wt}}$:
 
-$$p_{\mathrm{seg}} = 2(1 - R_{\mathrm{step}}) = 2\alpha d, \qquad w_{\mathrm{seg}} = 2 - \frac{2\cdot\mathrm{wt\_loss\_sig}}{p_{\mathrm{seg}}} = 2 - \frac{B - W}{d}$$
+$$S_{\mathrm{wt}} = 1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = \alpha(B - W) = \frac{p(B - W)}{2(1 - p) + pB}$$
+
+$$p_{\mathrm{seg}} = 2(1 - R_{\mathrm{step}}) = 2\alpha d, \qquad w_{\mathrm{seg}} = 2 - \frac{2\cdot S_{\mathrm{wt}}}{p_{\mathrm{seg}}} = 2 - \frac{B - W}{d}$$
 
 - **Proposition 1 (Unit-Step Ploidy Shift):** When $d = 1$ ($L = B - 1$), $w_{\mathrm{seg}} - W = 2 - B$ exactly even at infinite depth. Supplying external autosomal baseline $B$ (`--ploidy-col`) gives $w_{\mathrm{seg}}(B) = w_{\mathrm{seg}} + (B - 2)$ and $p_{\mathrm{seg}}(B) = p_{\mathrm{seg}} / [1 - \frac{B-2}{2}p_{\mathrm{seg}}]$ (physical $p \le 1$ requires $p_{\mathrm{seg}} \le 2/B$; `v0.4.x` emits masked `p_seg_ploidy`, unmasked diagnostic `p_seg_ploidy_raw`, and `p_seg_ploidy_status`). In real tumors—which mix step sizes and rely on a noisy VAF-derived reference proxy $W^*$—mean signed errors vary by baseline and are sensitive to extreme values (`table8`, `table9`).
 - **Proposition 2 (Joint `(B, L)` Non-Identifiability):** Even at known $B = 4$, State A ($B=4, p=1/2, L=3, C=4, M=2, W=2$) and State B ($B=4, p=1/5, L=2, C=4, M=4, W=0$) generate identical summary segments ($R_{\mathrm{locus}} = 1$, $R_{\mathrm{step}} = 5/6$) and identical $\mathrm{VAF} = 1/3$, giving $w_{\mathrm{seg}} = 0$ and $w_{\mathrm{seg}}(4) = 2.0$ for both (verified in [`tests/test_core.py`](../tests/test_core.py)).

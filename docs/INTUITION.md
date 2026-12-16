@@ -160,11 +160,11 @@ Every weighted copy average across the biopsy is `(normal fraction × 2) + (tumo
    $$R_{\mathrm{seg}} \cdot (1 - \mathrm{VAF}) = \frac{2(1 - p) + p W}{2(1 - p) + p B}$$
    Notice that **`M` and `C` are completely gone** — only wild-type copies (`W`) remain!
 
-5. **Subtract from `1` to get the missing wild-type gap (`wt_loss_sig`):**
-   $$\mathrm{wt\_loss\_sig} = 1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = \frac{[2(1 - p) + p B] - [2(1 - p) + p W]}{2(1 - p) + p B} = \frac{p(B - W)}{2(1 - p) + p B}$$
+5. **Subtract from `1` to get the missing wild-type gap (`wt_loss_sig`, written $S_{\mathrm{wt}}$ below):**
+   $$S_{\mathrm{wt}} = 1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = \frac{[2(1 - p) + p B] - [2(1 - p) + p W]}{2(1 - p) + p B} = \frac{p(B - W)}{2(1 - p) + p B}$$
 
    - **When the tumor is diploid (`B = 2`):** the denominator simplifies to `2(1 − p) + 2p = 2`, giving:
-     $$\mathrm{wt\_loss\_sig} = \frac{p(2 - W)}{2}$$
+     $$S_{\mathrm{wt}} = \frac{p(2 - W)}{2}$$
      So `W = 0` (LOH) gives `p`, and `W = 1` (retained) gives `p / 2` — regardless of whether mutant copies are `1`, `2`, `4`, or `20`.
 
 ### Proof 2 — Why `w_seg` Has an Exact `2 − B` Bias Under Whole-Genome Doubling
@@ -178,7 +178,7 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
    $$p_{\mathrm{seg}} = 2 \cdot \frac{p(B - L)}{2(1 - p) + p B} = \frac{2 p d}{2(1 - p) + p B}$$
 
 3. **Divide `2 × wt_loss_sig` by `p_seg`** — both `p` and the entire denominator `2(1 − p) + p·B` cancel out!
-   $$\frac{2 \cdot \mathrm{wt\_loss\_sig}}{p_{\mathrm{seg}}} = \frac{B - W}{d}$$
+   $$\frac{2 \cdot S_{\mathrm{wt}}}{p_{\mathrm{seg}}} = \frac{B - W}{d}$$
 
 4. **Plug into `w_seg = 2 − (2 × wt_loss_sig) / p_seg`:**
    $$w_{\mathrm{seg}} = 2 - \frac{B - W}{d}$$

@@ -24,8 +24,8 @@ Dedicated allele-specific copy-number callers such as FACETS [@Shen2016], ABSOLU
 
 `seg-vaf-loh` (`v0.4.1`) is an open-source, MIT-licensed Python package and CLI that computes training-free summary-data ranking scores for enriching caller-defined minor-allele loss of heterozygosity (LOH) from continuous `.seg` files and target somatic VAFs:
 
-1. **`wt_loss_sig`** (primary portable ranking score): $1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = p(B - W)/D(B)$, requiring zero trained parameters, zero non-target panel SNVs, and no genomic deletion step.
-2. **`w_seg`** (conditional step-scaled heuristic): $2 - 2\cdot\mathrm{wt\_loss\_sig}/p_{\mathrm{seg}} = 2 - (B - W)/(B - L)$ when a $\ge 5\,\mathrm{Mb}$ downward deletion step ($\Delta\log_2 \in [-0.75, -0.15]$) exists.
+1. **`wt_loss_sig`** ($S_{\mathrm{wt}}$, primary portable ranking score): $S_{\mathrm{wt}} = 1 - R_{\mathrm{seg}}(1 - \mathrm{VAF}) = p(B - W)/D(B)$, requiring zero trained parameters, zero non-target panel SNVs, and no genomic deletion step.
+2. **`w_seg`** (conditional step-scaled heuristic): $2 - 2\cdot S_{\mathrm{wt}}/p_{\mathrm{seg}} = 2 - (B - W)/(B - L)$ when a $\ge 5\,\mathrm{Mb}$ downward deletion step ($\Delta\log_2 \in [-0.75, -0.15]$) exists.
 3. **`w_seg_ploidy` & `p_seg_ploidy`** (optional `--ploidy-col` unit-step adjustment): $w_{\mathrm{seg}} + (B - 2)$ and $p_{\mathrm{seg}}/[1 - \frac{B-2}{2}p_{\mathrm{seg}}]$ alongside unmasked diagnostic `p_seg_ploidy_raw` and `p_seg_ploidy_status`.
 
 # Statement of Need and State of the Field

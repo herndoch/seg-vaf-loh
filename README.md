@@ -2,41 +2,32 @@
 
 [![CI](https://github.com/herndoch/seg-vaf-loh/actions/workflows/ci.yml/badge.svg)](https://github.com/herndoch/seg-vaf-loh/actions/workflows/ci.yml)
 
-**Rank driver-locus loss of heterozygosity (LOH) using only standard copy-number segments (`.seg`) and somatic mutation VAFs — no BAMs or germline SNPs required.**
+**Estimate whether a tumor lost its normal (wild-type) copy at a driver gene using only standard `.seg` copy-number files and somatic mutation VAFs — no BAMs or germline SNPs required.**
 
-**▶ [Launch Live Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** · **[Visual Guide (`docs/INTUITION.md`)](docs/INTUITION.md)** · **[Audited Benchmarks (`docs/BENCHMARKS.md`)](docs/BENCHMARKS.md)**
+**▶ [Open the Live Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** · **[Visual Guide](docs/INTUITION.md)** · **[Validation & Benchmarks](docs/BENCHMARKS.md)**
 
 [![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](docs/cell_drawing_intuition.png)](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)
 
-> *Research-only ranking tool (`v0.4.1`): designed to enrich for LOH in summary cohorts (e.g., GENIE / cBioPortal) when BAMs or germline BAFs are unavailable — not a clinical caller, aneuploid wild-type copy counter, or prevalence estimator. When raw BAMs/BAFs exist, use FACETS, ASCAT, ABSOLUTE, or PureCN.*
-
 ---
 
-## The Core Idea
+## How It Works (The 2-Line Idea)
 
-Multiplying the locus total DNA ratio (`R_seg = 2^(log2_ratio)`) by the non-mutant read fraction (`1 − VAF`) crosses out mutant copies identically, leaving only surviving wild-type DNA relative to the genome baseline:
-
-```text
-wt_loss_sig = 1 - R_seg * (1 - VAF)            # missing wild-type signal (mutant gain cancels!)
-w_seg       = 2 - 2 * wt_loss_sig / p_seg      # purity-scaled wild-type estimate (diploid baseline)
-```
+Multiplying a gene's total DNA ratio (`R_seg`) by the non-mutant read fraction (`1 − VAF`) crosses out all mutant copies (`M`), leaving only the surviving wild-type (`W`) DNA:
 
 ```text
 50% purity (1 normal cell + 1 diploid tumor cell) -> Baseline = (W W) + (W W) = 4 copies
-Multiplying R_seg by (1 - VAF) crosses out mutant copies (M -> X), leaving only wild-type (W):
+Cross out every mutant copy (M -> X) and count surviving wild-type copies (W):
 
   1:1  NO LOH:      ( W W ) + ( W X )         -> 3 W / 4  (wt_loss_sig = 0.25, w_seg = 1.0)
-  4:1  Amp, NO LOH: ( W W ) + ( W X X X X )   -> 3 W / 4  (wt_loss_sig = 0.25, w_seg = 1.0) <- gain cancels
+  4:1  Amp, NO LOH: ( W W ) + ( W X X X X )   -> 3 W / 4  (wt_loss_sig = 0.25, w_seg = 1.0) <- mutant gain cancels
   2:0  CN-LOH:      ( W W ) + ( X X )         -> 2 W / 4  (wt_loss_sig = 0.50, w_seg = 0.0)
-  4:0  Amp LOH:     ( W W ) + ( X X X X )     -> 2 W / 4  (wt_loss_sig = 0.50, w_seg = 0.0) <- gain cancels
-
-Whole-genome doubling limit (Proposition 2, B = 4):
-  Twin A (50% pure, 2:2 NO LOH, 4->3 step):   W left = 4/6  = 2/3,  step drop = 1/6
-  Twin B (20% pure, 4:0 LOH,    4->2 step):   W left = 8/12 = 2/3,  step drop = 2/12 = 1/6
-  -> Identical summary .seg + VAF inputs despite opposite true wild-type states (W = 2 vs W = 0).
+  4:0  Amp LOH:     ( W W ) + ( X X X X )     -> 2 W / 4  (wt_loss_sig = 0.50, w_seg = 0.0) <- mutant gain cancels
 ```
 
-See **[`docs/INTUITION.md`](docs/INTUITION.md)** for the stacked-bar visual atlas and step-by-step derivation, or open the **[live interactive explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)**.
+- **`wt_loss_sig = 1 − R_seg × (1 − VAF)`** — missing wild-type DNA signal relative to the genome baseline.
+- **`w_seg = 2 − 2 × wt_loss_sig / p_seg`** — purity-scaled estimate of remaining tumor wild-type copies using a deleted segment elsewhere (`p_seg`) as a purity dipstick.
+
+Try it interactively in the **[Live Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** or read the full step-by-step walkthrough in **[`docs/INTUITION.md`](docs/INTUITION.md)**.
 
 ---
 
@@ -47,7 +38,7 @@ pip install "git+https://github.com/herndoch/seg-vaf-loh.git@v0.4.1"
 ```
 
 ```bash
-# CLI (GENIE / cBioPortal / native GDC .seg supported; optional --ploidy-col)
+# CLI (supports GENIE, cBioPortal, and native GDC .seg files)
 seg-vaf-loh --seg data_cna_hg19.seg --targets target_mutations.tsv --out scored_loh.tsv
 ```
 
@@ -57,16 +48,18 @@ from seg_vaf_loh import score_dataframe
 scored = score_dataframe(targets_df, seg_df, ploidy_col=None)
 ```
 
-Requires Python `>=3.10`, `numpy>=1.22`, and `pandas>=1.5`. Run `python examples/run_synthetic_demo.py` for an end-to-end synthetic check.
+*Research-only exploratory ranking tool (`v0.4.1`): designed to enrich for LOH in summary cohorts when BAMs or germline BAFs are unavailable — not a clinical caller or prevalence estimator.*
 
 ---
 
-## Validation & Technical Details
+## Validation, Limitations & Technical Details
 
 <details>
-<summary><strong>Audited Three-Cohort Benchmarks (N = 10,428 patients — TCGA, CPTAC-3, MSK-IMPACT)</strong></summary>
+<summary><strong>Audited Validation Across 10,428 Patients (TCGA, CPTAC-3, MSK-IMPACT)</strong></summary>
 
 <br>
+
+Primary 1-variant-per-patient ROC AUC against caller-defined minor-allele LOH (`E1: n_minor == 0`):
 
 | Cohort (Reference Caller) | N (E1 LOH) | `wt_loss_sig` AUC (AP) | `w_seg` Step+ N / AUC (AP) | Raw VAF / Raw `.seg` AUC | Step+ `w_seg ≤ 0.50` Prev Err (w/ B) |
 |---|---:|---:|---:|---:|---:|
@@ -85,23 +78,30 @@ Full derivations, subgroup CIs, and failure-mode tables: **[`docs/BENCHMARKS.md`
 </details>
 
 <details>
-<summary><strong>Known Limitations &amp; Built-In Guardrails (v0.4.1)</strong></summary>
+<summary><strong>Scope, Known Limitations &amp; Input Guardrails (v0.4.1)</strong></summary>
 
 <br>
 
-- **Whole-genome doubling:** Unadjusted `w_seg` has exact unit-step bias `2 − B` (`WGD≥1` FPR rises to `41%–54%` in TCGA, `31%` in MSK); ploidy-adjusted `w_seg_ploidy` retains high absolute scatter (`MAE 0.53–1.78`) and cannot resolve `L = 2` steps.
+- **When raw BAMs or germline BAFs are available:** Use dedicated allele-specific callers (FACETS, ASCAT, ABSOLUTE, PureCN).
+- **Whole-genome doubling &amp; Proposition 2:** Unadjusted `w_seg` has exact unit-step bias `2 − B` (`WGD≥1` FPR rises to `41%–54%` in TCGA, `31%` in MSK); even with known `B = 4`, two opposite tumors (Twin A `2:2` NO LOH at `50%` purity with `4→3` step vs. Twin B `4:0` LOH at `20%` purity with `4→2` step) yield identical `.seg` + VAF summaries.
 - **Low purity &amp; subclonality:** MSK `w_seg` sensitivity drops to `33.3%` below `20%` purity and `56.3%` below `CCF = 0.8`.
 - **No VAF-derived circular validation:** Do not treat VAF-derived `W* ≤ 0.50` as independent biological proof of sequence-specific WT absence (shared VAF inflates AUC mechanically).
 - **Input guardrails (`v0.4.1`):** Rejects blank-ID joins, metric/segment column alias collisions, non-finite external purities, and missing `ploidy_col`; preserves leading-zero IDs and flags non-autosomal loci, extreme amplicons, and inconsistent read counts.
 
 </details>
 
----
+<details>
+<summary><strong>Testing, Reproducibility &amp; License</strong></summary>
 
-## Testing, Reproducibility & License
+<br>
+
+Requires Python `>=3.10`, `numpy>=1.22`, and `pandas>=1.5`.
 
 ```bash
 python -m unittest discover -s tests -v   # 20 unit, Proposition 2, alias-collision & strict CSV tests
+python examples/run_synthetic_demo.py
 ```
 
 See [`CHANGELOG.md`](CHANGELOG.md), [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md), [`benchmarks/pancancer_3platform/PROTOCOL_AMENDMENTS.md`](benchmarks/pancancer_3platform/PROTOCOL_AMENDMENTS.md), and [`benchmarks/pancancer_3platform/reproducibility/`](benchmarks/pancancer_3platform/reproducibility/). MIT License.
+
+</details>
