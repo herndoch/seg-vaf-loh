@@ -1,14 +1,14 @@
-# How `seg-vaf-loh` Works — Visual Guide & Plain-English Proof
+# Visual Intuition, Worked Examples & Explicit Derivation
 
-> **No jargon, no black-box notation.** Every variable is defined in plain English before it is used. If you want the short version, look at the **2-Circle Picture** right below — the entire paper fits on one piece of scratch paper.
+This guide pairs cell-level copy accounting (ASCII diagrams + vector figures) with the explicit step-by-step derivation of `wt_loss_sig`, `w_seg`, and Proposition 2 (joint `(B, L)` non-identifiability). Interactive browser simulator: **[`herndoch.github.io/seg-vaf-loh`](https://herndoch.github.io/seg-vaf-loh/)** (or open [`docs/index.html`](index.html) locally).
 
-![How seg-vaf-loh Works — Count Copies in 2 Circles](cell_drawing_intuition.png)
+![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](cell_drawing_intuition.png)
 
 ---
 
-## 1. Plain-English Variable Dictionary
+## 1. Symbol & Variable Definitions
 
-Every quantity below is defined **before** it appears in any formula:
+All model parameters and observables used below:
 
 | Symbol | Plain-English Meaning | Example |
 |---|---|---|
@@ -27,10 +27,10 @@ Every quantity below is defined **before** it appears in any formula:
 
 ---
 
-## 2. The 2-Circle Pen-and-Paper Intuition (ASCII Sketch)
+## 2. Cell-Level Copy Accounting (ASCII Worked Examples)
 
-Imagine a biopsy with **50% purity** — literally **1 Normal cell + 1 Tumor cell**.
-Write **`W`** for a wild-type copy, **`M`** for a mutant copy, **`X`** for a mutant copy crossed out with your pen, and **`_`** for a deleted copy.
+Consider a `50%`-purity mixture — **1 Normal cell + 1 Tumor cell**.
+Symbols: **`W`** = wild-type allele, **`M`** = mutant allele, **`X`** = mutant allele removed by multiplying by `(1 − VAF)`, and **`_`** = deleted allele.
 
 ### Drawing 1 — Diploid Tumor (Why Mutant Amplification Cancels Out)
 
@@ -136,9 +136,9 @@ Twin A (`2:2` NO LOH) and Twin B (`4:0` TRUE LOH) have **identical total Blue (`
 
 ---
 
-## 4. Step-by-Step High-School Algebra Proof (No Shortcuts)
+## 4. Explicit Step-by-Step Derivation
 
-Every weighted average across the biopsy is simply `(normal cells × 2 copies) + (tumor cells × tumor copies)`:
+Every weighted copy average across the biopsy is `(normal fraction × 2) + (tumor fraction × tumor copies)`:
 
 - **Average copies per cell at the genome baseline:** `2(1 − p) + p·B`
 - **Average copies per cell at the target gene:** `2(1 − p) + p·(M + W)`
@@ -207,9 +207,9 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
 
 ---
 
-## 5. Try It Yourself
+## 5. Interactive Simulator & Demo
 
-- **Interactive Browser Simulator:** Open [`docs/index.html`](index.html) locally in any browser (zero external dependencies) to drag purity, switch ploidy/copy states, and flip on **Portal View** to watch Twin A and Twin B become visually identical.
+- **Live Browser Simulator:** **[https://herndoch.github.io/seg-vaf-loh/](https://herndoch.github.io/seg-vaf-loh/)** (standalone source in [`docs/index.html`](index.html), zero external dependencies) — toggle **Twin A** vs. **Twin B** and switch on **Portal View** to inspect Proposition 2 visually.
 - **Reproducible Python Demo:**
   ```bash
   python examples/run_synthetic_demo.py

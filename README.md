@@ -10,20 +10,33 @@
 
 ---
 
-## Plain-English Intuition (2-Minute Visual Guide)
+## Visual Intuition & Worked Examples
 
-New to the math? Skip the equations below and start with the **[Plain-English Visual Guide & Step-by-Step Proof (`docs/INTUITION.md`)](docs/INTUITION.md)** — it defines every variable up front, uses 2-circle cell drawings and stacked DNA bars, and explains amplification cancellation, purity scaling, and the Twin-Tumor non-identifiability proof with zero jargon. You can also open the standalone **[Interactive Simulator (`docs/index.html`)](docs/index.html)** in any browser.
+Full worked guide (cell diagrams, stacked-bar atlas, and explicit derivation): **[`docs/INTUITION.md`](docs/INTUITION.md)** · Interactive browser simulator: **[`herndoch.github.io/seg-vaf-loh`](https://herndoch.github.io/seg-vaf-loh/)** ([`docs/index.html`](docs/index.html))
 
-- **The 30-second intuition:** Imagine 1 normal cell `(W W)` + 1 tumor cell (`50%` purity). Crossing out the mutant copies (`M`) is all that `R_seg × (1 − VAF)` does — extra mutant copies (`4:1` vs `1:1`, or `4:0` vs `2:0`) just get crossed out and never touch how many wild-type `W` copies remain. The missing wild-type fraction relative to the genome baseline is `wt_loss_sig = 1 − R_seg × (1 − VAF)`.
+```text
+50% purity (1 normal cell + 1 diploid tumor cell) -> Baseline = (W W) + (W W) = 4 copies
+Multiplying R_seg by (1 - VAF) removes mutant reads (M -> X), leaving only wild-type (W):
+
+  1:1  NO LOH:      ( W W ) + ( W X )         -> 3 W / 4  (wt_loss_sig = 0.25)
+  4:1  Amp, NO LOH: ( W W ) + ( W X X X X )   -> 3 W / 4  (wt_loss_sig = 0.25)  <- gain cancels
+  2:0  CN-LOH:      ( W W ) + ( X X )         -> 2 W / 4  (wt_loss_sig = 0.50)
+  4:0  Amp LOH:     ( W W ) + ( X X X X )     -> 2 W / 4  (wt_loss_sig = 0.50)  <- gain cancels
+
+Proposition 2 Twin-Tumor Identifiability Limit (B = 4):
+  Twin A (50% pure, 2:2 NO LOH, 4->3 step):   W left = 4/6  = 2/3,  step drop = 1/6
+  Twin B (20% pure, 4:0 LOH,    4->2 step):   W left = 8/12 = 2/3,  step drop = 2/12 = 1/6
+  -> Identical summary .seg + VAF inputs despite opposite true wild-type states (W = 2 vs W = 0).
+```
 
 <details>
-<summary><strong>Click to expand the 2-Circle Cell-Drawing Intuition Figure (4 panels)</strong></summary>
+<summary><strong>Expand cell-level copy accounting diagram (4 panels)</strong></summary>
 
 <br>
 
-![How seg-vaf-loh Works — Count Copies in 2 Circles](docs/cell_drawing_intuition.png)
+![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](docs/cell_drawing_intuition.png)
 
-*See [`docs/INTUITION.md`](docs/INTUITION.md) for the complete 3-page Stacked-Bar Visual Atlas (diploid copy states, purity crossover & subclonality, and the tetraploid Twin-Tumor proof) plus the full step-by-step high-school algebra proof.*
+*See [`docs/INTUITION.md`](docs/INTUITION.md) for the complete stacked-bar atlas (diploid copy states, purity crossover & subclonality, and tetraploid Twin-Tumor proof) plus the explicit step-by-step derivation.*
 
 </details>
 
