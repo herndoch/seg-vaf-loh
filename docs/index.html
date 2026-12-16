@@ -38,19 +38,19 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px 14px 40px;
+      padding: 16px 14px 28px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       font-size: 14px;
-      line-height: 1.48;
+      line-height: 1.45;
     }
-    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px 20px;
+      padding: 15px 18px;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     }
     .subcard {
@@ -168,44 +168,42 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- Compact Header -->
-    <header class="card">
-      <div class="between">
-        <div class="row">
-          <span class="pill pill-primary">herndoch/seg-vaf-loh · v0.4.1</span>
-          <a class="pill pill-link" href="proof_workbench.html">Full 6-Module Proof Workbench →</a>
-          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide</a>
-          <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub Repo</a>
-        </div>
-        <button id="toggleTheme" class="btn">Dark / Light</button>
+    <!-- Sleek Top Bar -->
+    <header class="between" style="padding:2px 4px;">
+      <div class="row">
+        <span class="pill pill-primary">seg-vaf-loh · v0.4.1</span>
+        <a class="pill pill-link" href="proof_workbench.html">6-Module Proof Workbench →</a>
+        <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide</a>
+        <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub</a>
       </div>
-      <h1>The Core Idea in One Interactive View</h1>
-      <p class="muted">
-        Click the 5 scenarios below — or drag <strong>Mutant Copies (<code>M</code>)</strong> — to see why mutant gain cancels out of <code>wt_loss_sig</code> and why two opposite tetraploid tumors (<strong>Twin A</strong> vs. <strong>Twin B</strong>) produce identical <code>.seg</code> + VAF summaries.
-      </p>
+      <button id="toggleTheme" class="btn">Dark / Light</button>
     </header>
 
     <!-- Single-Screen Core Interactive Card -->
-    <main class="card" style="display:flex;flex-direction:column;gap:14px;">
+    <main class="card" style="display:flex;flex-direction:column;gap:13px;">
+      <div>
+        <h1 style="margin:0 0 3px;font-size:19px;">How <code>seg-vaf-loh</code> Works — Interactive Core</h1>
+        <p class="muted">Click scenarios or drag <code>M</code>: mutant gain cancels out of <code>wt_loss_sig</code>, while opposite tetraploid twins (<strong>4</strong> vs <strong>5</strong>) turn identical in <strong>Portal View</strong>.</p>
+      </div>
+
       <!-- 5 Essential Presets -->
       <div class="row">
-        <strong class="small">Scenarios:</strong>
         <button id="p_11"    class="btn preset-btn">1. Diploid 1:1 (NO LOH)</button>
-        <button id="p_41"    class="btn preset-btn">2. Diploid 4:1 Amp (NO LOH)</button>
-        <button id="p_20"    class="btn preset-btn">3. Diploid 2:0 (CN-LOH)</button>
+        <button id="p_41"    class="btn preset-btn">2. Diploid 4:1 Amp</button>
+        <button id="p_20"    class="btn preset-btn">3. Diploid 2:0 CN-LOH</button>
         <button id="p_twinA" class="btn preset-btn tint-purple">4. Twin A: WGD 2:2 (NO LOH)</button>
-        <button id="p_twinB" class="btn preset-btn tint-purple">5. Twin B: WGD 4:0 (TRUE LOH)</button>
+        <button id="p_twinB" class="btn preset-btn tint-purple">5. Twin B: WGD 4:0 (LOH)</button>
       </div>
 
       <!-- Minimal Interactive Sliders & Toggles -->
-      <div class="subcard grid-2 small">
+      <div class="subcard grid-2 small" style="padding:10px 13px;">
         <div>
-          <div class="between"><strong>Mutant Copies in Tumor (<code>M</code>) — drag to test cancellation</strong><span id="mLbl" class="mono" style="color:var(--error);font-weight:800;">1</span></div>
+          <div class="between"><strong>Mutant Copies (<code>M</code>)</strong><span id="mLbl" class="mono" style="color:var(--error);font-weight:800;">1</span></div>
           <input id="mSlider" type="range" min="1" max="6" value="1" />
         </div>
         <div class="row" style="justify-content:flex-end;">
           <button id="crossBtn" class="btn">Cross Out Mutant M's: OFF</button>
-          <button id="portalBtn" class="btn">Portal View (Hide WT Seam): OFF</button>
+          <button id="portalBtn" class="btn">Portal View: OFF</button>
         </div>
       </div>
 
@@ -281,14 +279,11 @@
       </div>
     </main>
 
-    <!-- Link to Full 6-Module Workbench -->
-    <footer class="card between">
-      <div>
-        <strong class="small">Want the full step-by-step algebraic proofs, WGD ruler, check-yourself lab &amp; audited 10,428-patient benchmarks?</strong>
-        <p class="muted">Every derivation written out without <code>D(x)</code> shorthand, plus interactive purity dipstick and Proposition 2 split-screen.</p>
-      </div>
-      <a class="pill pill-primary" style="padding:8px 14px;text-decoration:none;font-size:12.8px;" href="proof_workbench.html">
-        Open Full 6-Module Proof Workbench →
+    <!-- Compact Footer Link -->
+    <footer class="between" style="padding:4px 6px;">
+      <span class="muted">Need step-by-step algebra, WGD ruler, quiz lab, or audited 10,428-patient benchmarks?</span>
+      <a class="pill pill-primary" style="padding:6px 13px;text-decoration:none;font-size:12.4px;" href="proof_workbench.html">
+        Full 6-Module Proof Workbench →
       </a>
     </footer>
   </div>
@@ -303,11 +298,11 @@
     document.getElementById("toggleTheme").onclick = () => document.documentElement.classList.toggle("dark");
 
     const PRESETS = {
-      p_11:    { id: "p_11",    title: "Diploid 1:1 — Heterozygous (NO LOH)",        nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 1, note: "Drag Mutant M from 1 → 6: R_seg and VAF both jump, yet R_seg·(1−VAF) stays 3/4 and wt_loss_sig stays locked at 0.250." },
-      p_41:    { id: "p_41",    title: "Diploid 4:1 — Amplified Mutant (NO LOH)",     nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 4, note: "Extra mutant copies stack Red on top of the bar without touching Blue WT height. Crossing out M leaves the exact same 3 W / 4 (wt_loss_sig = 0.250, w_seg = 1.00)." },
-      p_20:    { id: "p_20",    title: "Diploid 2:0 — Copy-Neutral LOH (TRUE LOH)",   nNorm: 1, nTum: 1, B: 2, L: 1, W: 0, M: 2, note: "Total DNA looks neutral (R_seg = 1.00), so raw .seg misses it completely. Crossing out M leaves only the normal cell's 2 W / 4 (wt_loss_sig = 0.500, w_seg = 0.00)." },
-      p_twinA: { id: "p_twinA", title: "Twin A — Tetraploid 2:2 (NO LOH, 50% pure)",   nNorm: 1, nTum: 1, B: 4, L: 3, W: 2, M: 2, note: "Toggle Portal View ON, then switch between Twin A and Twin B: both yield R_seg=1.00, VAF=0.333, wt_loss_sig=0.333, p_seg=0.333, w_seg=0.00, w_seg_ploidy=2.00!" },
-      p_twinB: { id: "p_twinB", title: "Twin B — Tetraploid 4:0 (TRUE LOH, 20% pure)", nNorm: 4, nTum: 1, B: 4, L: 2, W: 0, M: 4, note: "Opposite biology (W = 0 vs Twin A's W = 2), yet 100% identical portal summary numbers. Because the portal hides the Normal-vs-Tumor WT seam, no summary-only formula separates them." }
+      p_11:    { id: "p_11",    title: "Diploid 1:1 — Heterozygous",      nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 1, note: "Drag M from 1→6: R_seg & VAF jump, while wt_loss_sig stays locked at 0.250." },
+      p_41:    { id: "p_41",    title: "Diploid 4:1 — Amplified Mutant",  nNorm: 1, nTum: 1, B: 2, L: 1, W: 1, M: 4, note: "Extra M's stack Red on top without moving Blue WT (still 3 W / 4 → wt_loss_sig = 0.250)." },
+      p_20:    { id: "p_20",    title: "Diploid 2:0 — Copy-Neutral LOH",  nNorm: 1, nTum: 1, B: 2, L: 1, W: 0, M: 2, note: "R_seg = 1.00 looks copy-neutral, but crossing out M leaves only normal 2 W / 4 (w_seg = 0.00)." },
+      p_twinA: { id: "p_twinA", title: "Twin A — Tetraploid 2:2 (50%)",   nNorm: 1, nTum: 1, B: 4, L: 3, W: 2, M: 2, note: "Flip Portal View ON and toggle Twin A ↔ Twin B: identical R_seg, VAF, wt_loss_sig, p_seg & w_seg." },
+      p_twinB: { id: "p_twinB", title: "Twin B — Tetraploid 4:0 (20%)",   nNorm: 4, nTum: 1, B: 4, L: 2, W: 0, M: 4, note: "Opposite biology (W = 0 vs W = 2), 100% identical portal summary — Proposition 2." }
     };
 
     let cur = { ...PRESETS.p_11 };
@@ -395,7 +390,7 @@
       cb.textContent = crossed ? "Cross Out Mutant M's: ON" : "Cross Out Mutant M's: OFF";
       cb.className = "btn" + (crossed ? " danger-on" : "");
       const pb = document.getElementById("portalBtn");
-      pb.textContent = portalView ? "Portal View (Hide WT Seam): ON" : "Portal View (Hide WT Seam): OFF";
+      pb.textContent = portalView ? "Portal View: ON" : "Portal View: OFF";
       pb.className = "btn" + (portalView ? " warn-on" : "");
     }
 
