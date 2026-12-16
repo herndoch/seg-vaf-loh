@@ -10,6 +10,25 @@
 
 ---
 
+## Plain-English Intuition (2-Minute Visual Guide)
+
+New to the math? Skip the equations below and start with the **[Plain-English Visual Guide & Step-by-Step Proof (`docs/INTUITION.md`)](docs/INTUITION.md)** — it defines every variable up front, uses 2-circle cell drawings and stacked DNA bars, and explains amplification cancellation, purity scaling, and the Twin-Tumor non-identifiability proof with zero jargon. You can also open the standalone **[Interactive Simulator (`docs/index.html`)](docs/index.html)** in any browser.
+
+- **The 30-second intuition:** Imagine 1 normal cell `(W W)` + 1 tumor cell (`50%` purity). Crossing out the mutant copies (`M`) is all that `R_seg × (1 − VAF)` does — extra mutant copies (`4:1` vs `1:1`, or `4:0` vs `2:0`) just get crossed out and never touch how many wild-type `W` copies remain. The missing wild-type fraction relative to the genome baseline is `wt_loss_sig = 1 − R_seg × (1 − VAF)`.
+
+<details>
+<summary><strong>Click to expand the 2-Circle Cell-Drawing Intuition Figure (4 panels)</strong></summary>
+
+<br>
+
+![How seg-vaf-loh Works — Count Copies in 2 Circles](docs/cell_drawing_intuition.png)
+
+*See [`docs/INTUITION.md`](docs/INTUITION.md) for the complete 3-page Stacked-Bar Visual Atlas (diploid copy states, purity crossover & subclonality, and the tetraploid Twin-Tumor proof) plus the full step-by-step high-school algebra proof.*
+
+</details>
+
+---
+
 ## 1. Mathematical Basis & Joint `(B, L)` Identifiability Boundary
 
 Let $p \in (0, 1]$ be cellular tumor purity, $C = M + W$ local tumor total copy number (mutant $M$, wild-type $W$), $B$ the tumor autosomal copy-number baseline corresponding to the length-weighted median of log2 ratios ($B = 2$ in diploid genomes), $L$ the absolute copy number of the selected deletion step, $d = B - L$ the downward step size, $D(x) = 2(1 - p) + px$ mixed tumor-normal copy dosage, and $\alpha = p / D(B)$. Under this idealized clonal mixture model with unbiased read sampling and diploid normal cells carrying zero mutant reads:
