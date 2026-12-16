@@ -1,5 +1,7 @@
 # Audited Three-Cohort Benchmarks & Formal Derivation (`v0.4.1`)
 
+![Graphical Abstract — seg-vaf-loh v0.4.1](seg_vaf_loh_graphical_abstract.png)
+
 All aggregate zero-PHI tables live in [`benchmarks/pancancer_3platform/`](../benchmarks/pancancer_3platform/) alongside [`PROTOCOL_AMENDMENTS.md`](../benchmarks/pancancer_3platform/PROTOCOL_AMENDMENTS.md) and sanitized study scripts in [`reproducibility/`](../benchmarks/pancancer_3platform/reproducibility/).
 
 ---
