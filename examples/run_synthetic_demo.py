@@ -1,8 +1,9 @@
 """
-Runnable demonstration of `seg-vaf-loh` v0.4.1 (requires numpy, pandas, and installed seg-vaf-loh):
+Runnable demonstration of `seg-vaf-loh` v0.4.3 (requires numpy, pandas, and installed seg-vaf-loh):
   1. Exact algebraic recovery under a diploid background (B = 2, L = 1)
   2. Structural WGD/aneuploidy bias (w_seg - W = 2 - B) at B = 3 and B = 4
-  3. Exact recovery restored when optional external baseline (`ploidy_col`) is supplied
+  3. Exact recovery restored on valid unit-step WGD genomes when external baseline (`ploidy_col`) is supplied
+  4. Strict v0.4.3 abstention (`NaN`) on non-unit multi-copy WGD deletion steps (`p_seg_ploidy_status != "valid"`)
 """
 import numpy as np
 import pandas as pd
@@ -33,7 +34,8 @@ def main():
         ("DIP_3to0_GAINLOH", 0.50, 2, 1, 3, 0),
         ("DIP_1to1_RETAINED", 0.50, 2, 1, 1, 1),
         ("TRIP_1to1_BIASED", 0.50, 3, 2, 1, 1),
-        ("WGD4_2to2_BIASED", 0.50, 4, 3, 2, 2),
+        ("WGD4_2to2_UNITSTEP", 0.50, 4, 3, 2, 2),
+        ("WGD4_3to1_2COPY_ABSTAIN", 0.90, 4, 2, 3, 1),
     ]
     all_segs, all_tgts = [], []
     for args in cases:
@@ -42,7 +44,11 @@ def main():
         all_tgts.append(t)
 
     res = score_dataframe(pd.DataFrame(all_tgts), pd.DataFrame(all_segs), ploidy_col="true_B")
-    cols = ["sample_id", "true_B", "true_M", "true_W", "wt_loss_sig", "p_seg", "w_seg", "p_seg_ploidy", "w_seg_ploidy"]
+    cols = [
+        "sample_id", "true_B", "true_M", "true_W",
+        "wt_loss_sig", "allelic_imbalance_screen_flag",
+        "p_seg", "w_seg", "w_seg_ploidy", "w_seg_ploidy_status",
+    ]
     print(res[cols].to_string(index=False, float_format=lambda x: f"{x:.3f}"))
 
 

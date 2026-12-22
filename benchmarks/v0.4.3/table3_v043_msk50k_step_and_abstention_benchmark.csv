@@ -1,0 +1,5 @@
+mode,n_samples,w_seg_defined_n,w_seg_coverage_pct,p_seg_abstain_gt1_n,p_seg_capped_n,mcn0_wseg_sens_pct,local11_all_wseg_fpr_pct,local11_nonWGD_wseg_fpr_pct,local11_WGD_wseg_fpr_pct,wgd_step_n,wgd_ploidy_abstain_n,wgd_ploidy_abstain_pct,wgd_22_wseg_ploidy_fpr_pct,screen_flag_rate_all_pct
+"v0.4.1_bounds(-0.75,-0.15)",44345,36736,82.84,0,0,74.99,14.53,12.86,49.2,13125,614,4.68,2.26,5.75
+"v0.4.2_bounds(-1.25,-0.15)_cap",44345,36888,83.18,0,4,74.84,13.41,11.73,48.55,13134,691,5.26,2.23,5.75
+"v0.4.3_default(-1.00,-0.15)_abstain",44345,36884,83.18,0,0,74.85,13.42,11.75,48.55,13134,682,5.19,2.23,5.75
+"v0.4.3_wide(-1.25,-0.15)_abstain",44345,36884,83.18,4,0,74.85,13.41,11.74,48.55,13134,691,5.26,2.23,5.75

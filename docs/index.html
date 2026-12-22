@@ -171,7 +171,7 @@
     <!-- Sleek Top Bar -->
     <header class="between" style="padding:2px 4px;">
       <div class="row">
-        <span class="pill pill-primary">seg-vaf-loh · v0.4.1</span>
+        <span class="pill pill-primary">seg-vaf-loh · v0.4.3</span>
         <a class="pill pill-link" href="proof_workbench.html">6-Module Proof Workbench →</a>
         <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide</a>
         <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub</a>
@@ -281,7 +281,7 @@
 
     <!-- Compact Footer Link -->
     <footer class="between" style="padding:4px 6px;">
-      <span class="muted">Need step-by-step algebra, WGD ruler, quiz lab, or audited 10,428-patient benchmarks?</span>
+      <span class="muted">Need step-by-step algebra, WGD ruler, v0.4.3 abstention &amp; calibration, quiz lab, or audited benchmarks?</span>
       <a class="pill pill-primary" style="padding:6px 13px;text-decoration:none;font-size:12.4px;" href="proof_workbench.html">
         Full 6-Module Proof Workbench →
       </a>
@@ -325,8 +325,11 @@
       const sig   = 1 - R_seg * (1 - VAF);
       const Rstep = stepTotal / baseTotal;
       const p_seg = 2 * (1 - Rstep);
-      const w_seg = 2 - (2 * sig) / p_seg;
-      const w_adj = w_seg + (B - 2);
+      const w_seg = p_seg > 1.0 + 1e-9 ? NaN : (2 - (2 * sig) / p_seg);
+      const plDenom = 1 - 0.5 * (B - 2) * p_seg;
+      const pPlRaw = Math.abs(plDenom) > 1e-12 ? (p_seg / plDenom) : NaN;
+      const wPlValid = Number.isFinite(w_seg) && plDenom > 0.05 && Number.isFinite(pPlRaw) && pPlRaw > 0 && pPlRaw <= 1.0 + 1e-9;
+      const w_adj = wPlValid ? (w_seg + (B - 2)) : NaN;
 
       mSlider.value = M;
       document.getElementById("mLbl").textContent = M;
@@ -383,7 +386,7 @@
       document.getElementById("outObs").textContent  = `${fmt(R_seg,2)} / ${fmt(VAF)}`;
       document.getElementById("outSig").textContent  = fmt(sig);
       document.getElementById("outPseg").textContent = `${fmt(p_seg)} (d=${d})`;
-      document.getElementById("outW").textContent    = `${fmt(w_seg,2)} → ${fmt(w_adj,2)}`;
+      document.getElementById("outW").textContent    = `${Number.isFinite(w_seg) ? fmt(w_seg,2) : "abstain"} → ${Number.isFinite(w_adj) ? fmt(w_adj,2) : "abstain"}`;
 
       document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("active", b.id === cur.id));
       const cb = document.getElementById("crossBtn");

@@ -1,29 +1,31 @@
-# Visual Intuition, Worked Examples & Explicit Derivation
+# Visual Intuition, Worked Examples & Explicit Derivation (`v0.4.3`)
 
-This guide pairs cell-level copy accounting (ASCII diagrams + vector figures) with the explicit step-by-step derivation of `wt_loss_sig`, `w_seg`, and Proposition 2 (joint `(B, L)` non-identifiability). Live browser interactive explainer: **[Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[Full 6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)**.
+This guide pairs cell-level copy accounting (ASCII diagrams + vector figures) with the explicit step-by-step derivation of `wt_loss_sig`, `w_seg`, WGD `3:1`/`4:1` threshold crossings, strict `v0.4.3` abstention boundaries, and Proposition 2 (joint `(B, L)` non-identifiability). Live browser interactive explainer: **[Interactive Explainer](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** · **[Full 6-Module Proof Workbench](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)**.
 
 ![Visual Intuition: Cell-Level Copy Accounting in seg-vaf-loh](cell_drawing_intuition.png)
 
 ---
 
-## 1. Symbol & Variable Definitions
+## 1. Symbol & Output Definitions (`v0.4.3`)
 
-All model parameters and observables used below:
+All model parameters and `v0.4.3` observables used below:
 
-| Symbol | Plain-English Meaning | Example |
+| Symbol / Output | Plain-English Meaning | Example / `v0.4.3` Guardrail |
 |---|---|---|
 | **`p`** | **Tumor purity** — fraction of cells in the biopsy that are tumor cells (the rest, `1 − p`, are normal diploid stroma cells with 2 wild-type copies everywhere) | `0.50` (50% tumor, 50% normal) |
 | **`W`** | **Tumor wild-type (normal) copies** at the target gene inside each tumor cell *(what we want to know — is `W = 0`?)* | `0` (LOH), `1` (retained), `2` (tetraploid balanced) |
 | **`M`** | **Tumor mutant copies** at the target gene inside each tumor cell | `1`, `2`, or `4` |
 | **`C`** | **Total tumor copies** at the target gene (`C = M + W`) | `2` (`1:1` or `2:0`), `5` (`4:1`) |
 | **`B`** | **Tumor genome baseline** — the typical number of copies across the rest of the tumor's chromosomes | `2` (diploid), `3` (triploid), `4` (tetraploid / WGD) |
-| **`L`** | **Copies left at a large deletion elsewhere** in the tumor genome (used to estimate purity) | `1` (in a `2 → 1` diploid loss), `3` (in `4 → 3`), `2` (in `4 → 2`) |
-| **`R_seg`** | **Observed total DNA ratio** at the target gene from the `.seg` file (`2^(log2_ratio)`), normalized so `1.00 = genome baseline` | `1.00` (copy-neutral), `1.75` (amplified) |
-| **`VAF`** | **Variant Allele Fraction** — fraction of sequencing reads at the mutation that carry the mutant base | `0.25`, `0.50`, `0.57` |
-| **`wt_loss_sig`** | **Missing wild-type DNA signal** (`1 − R_seg × (1 − VAF)`): the gap between observed wild-type DNA and the `1.00` genome baseline | Higher = more wild-type DNA missing |
-| **`p_seg`** | **Segment-estimated purity** from a large (`≥ 5 Mb`) deletion step elsewhere in the `.seg` file: `2 × (1 − R_step)` | `0.50` in a 50%-pure diploid tumor |
-| **`w_seg`** | **Estimated remaining tumor wild-type copies** assuming a diploid baseline (`B = 2`) and 1-copy deletion step (`d = 1`): `2 − 2 × wt_loss_sig / p_seg` | `0.0` (LOH), `1.0` (retained) |
-| **`w_seg_ploidy`** | **Ploidy-shifted estimate** when external baseline `B` is known and the step is 1 copy (`d = 1`): `w_seg + (B − 2)` | Recovers `W` when `d = 1`, fails when `d = 2` |
+| **`L`** | **Copies left at a large deletion elsewhere** in the tumor genome (used to estimate purity) | `1` (`2 → 1` diploid loss), `3` (`4 → 3`), `2` (`4 → 2`) |
+| **`R_seg`** | **Observed total DNA ratio** at the target gene from the `.seg` file (`2^(seg_dlog2)`), normalized so `1.00 = genome baseline` | `1.00` (copy-neutral), `1.75` (amplified); `R_seg > 10` sets `extreme_r_flag` |
+| **`VAF`** | **Variant Allele Fraction** — fraction of sequencing reads carrying the mutant base | `vaf == 0.0` sets `zero_vaf_flag` & returns `NaN` by default |
+| **`wt_loss_sig`** | **Missing wild-type DNA signal** (`1 − R_seg × (1 − VAF)`): gap between observed wild-type DNA and the `1.00` genome baseline | Higher = stronger allelic imbalance (purity- and ploidy-dependent) |
+| **`allelic_imbalance_screen_flag`** | Summary-data screening proxy (`wt_loss_sig >= 0.60`, `~extreme_r_flag`); `high_imbalance_vaf_flag` adds `>= 0.75` on both score and VAF | Enriches for LOH, **NOT** physical `W = 0` (crossed by `B = 4` `3:1`/`4:1` at `p >= 2/3`) |
+| **`imbalance_screen_stratum`** | Summary-data score & segment-direction stratum (`high_imbalance_loss_seg`, `high_imbalance_near_neutral_seg`, `high_imbalance_gain_seg`, etc.) | Paired with `segment_gain_flag` (`seg_dlog2 >= +0.15`); does NOT claim physical `2:0` CN-LOH |
+| **`p_seg` / `p_seg_raw` / `p_seg_status`** | Segment-estimated purity from a `≥ 5 Mb` deletion step in default `loss_step_bounds=(-1.00, -0.15)`: `2 × (1 − R_step)` | Abstains (`NaN`, `abstain_exceeds_diploid_unit_limit`) whenever `p_seg_raw > 1.0` |
+| **`w_seg` / `w_seg_status`** | Conditional diploid-referenced heuristic (`B = 2`, `d = 1`): `2 − 2 × wt_loss_sig / p_seg` | Abstains (`NaN`) if step is missing or exceeds diploid unit limit; biased by `2 − B` |
+| **`w_seg_ploidy` / `w_seg_ploidy_status`** | Optional ploidy-shifted estimate when external baseline `B` is supplied: `w_seg + (B − 2)` | **Abstains (`NaN`)** whenever `p_seg_ploidy_status != "valid"` (`gt_1`, `denom_le_0.05`, deep step) |
 
 ---
 
@@ -65,7 +67,7 @@ Now draw the target gene 4 ways, CROSS OUT every M -> X, and count surviving W's
 
 > **Key takeaway:** Crossing out `M`'s is literally ALL that `R_seg × (1 − VAF)` does. In Case 2 (`4:1`), total DNA is `7/4` (`R_seg`) and the non-mutant fraction is `3/7` (`1 − VAF`). Multiply them: `(7/4) × (3/7) = 3/4`. The `7` cancels, leaving `3 W`s out of `4` baseline — missing `1/4 = 0.25`, identical to `1:1`!
 
-### Drawing 2 — How `p_seg` Finds Purity (1-Copy Loss Elsewhere)
+### Drawing 2 — How `p_seg` Finds Purity (1-Copy Loss Elsewhere) & Why `v0.4.3` Abstains Beyond `-1.00`
 
 ```text
 1-COPY DELETION ELSEWHERE (2 -> 1 in tumor):
@@ -84,15 +86,29 @@ Now draw the target gene 4 ways, CROSS OUT every M -> X, and count surviving W's
    - Cases 1 & 2: missing 0.25 / 0.50 =  50% gone --> 1 W left (w_seg = 1, NO LOH)
 ```
 
-### Drawings 3 & 4 — Why Whole-Genome Doubling (`B = 4`) Creates Identical Twins
+> **Why `v0.4.3` enforces `loss_step_bounds=(-1.00, -0.15)` and abstains if `p_seg_raw > 1.0`:**
+> Even at `100%` purity (`p = 1.0`), a diploid `2 → 1` loss drops DNA by half (`R_step = 0.50`, `Δlog2 = -1.00`). Any step deeper than `-1.00` (such as a homozygous `2 → 0` deletion giving `Δlog2 = -1.20` at `p = 0.565`) produces `p_seg_raw > 1.0` and cannot be a diploid unit step. Rather than clamping `p_seg = 1.0` and outputting a distorted numeric `w_seg` (e.g., `0.871` for a true `W = 0` locus), `v0.4.3` emits `p_seg = NaN` and `w_seg = NaN` (`abstain_exceeds_diploid_unit_limit`).
+
+### Drawing 3 — Why High-Purity WGD `3:1` and `4:1` Cross the `0.60` / `0.75` Screening Thresholds
+
+In a diploid tumor (`B = 2`), retaining one wild-type copy (`W = 1`) caps `wt_loss_sig = p / 2 <= 0.50` even at `100%` purity. In a tetraploid WGD tumor (`B = 4`), however, retaining one wild-type copy (`W = 1` — whether `3:1`, `4:1`, or a local `1:1` deletion) removes **3 of 4** tumor baseline wild-type copies:
+
+$$S_{\mathrm{wt}}(B = 4, W = 1) = \frac{p\,(4 - 1)}{2(1 - p) + 4p} = \frac{3p}{2 + 2p}$$
+
+- At `p = 2/3` (`66.7%` purity): `wt_loss_sig = 2 / (10/3) = 0.60` → crosses `allelic_imbalance_screen_flag`!
+- At `p = 1.00` (`100%` purity): `wt_loss_sig = 3 / 4 = 0.75` (with `VAF = 0.75` at `3:1` and `0.80` at `4:1`) → crosses `high_imbalance_vaf_flag` too!
+
+This exact algebra explains why empirical WGD `3:1`/`4:1` retained-WT flag rates reach `2.37%`/`1.93%` in MSK-50K FACETS and `10.37%`/`16.36%` in the TCGA ABSOLUTE 35-gene panel (`benchmarks/v0.4.3/table4_v043_state_stratified_calibration.csv`).
+
+### Drawings 4 & 5 — Why Whole-Genome Doubling (`B = 4`) Creates Identical Twins (Proposition 2)
 
 ```text
-DRAWING 3 — TWIN A: Tetraploid 2:2 NO LOH (50% Purity = 1 Normal + 1 Tumor)
+DRAWING 4 — TWIN A: Tetraploid 2:2 NO LOH (50% Purity = 1 Normal + 1 Tumor)
   Baseline:       ( W W ) + ( W W W W )  =  6 copies
   At target 2:2:  ( W W ) + ( W W X X )  -> 4 W's left / 6 = 2/3  (missing 1/3)
   1-copy loss:    ( W W ) + ( W W W _ )  =  5 / 6  -> Drop = 1/6  -> p_seg = 1/3
 
-DRAWING 4 — TWIN B: Tetraploid 4:0 TRUE LOH (20% Purity = 4 Normal + 1 Tumor)
+DRAWING 5 — TWIN B: Tetraploid 4:0 TRUE LOH (20% Purity = 4 Normal + 1 Tumor)
   Baseline:       4x( W W ) + ( W W W W ) = 12 copies
   At target 4:0:  4x( W W ) + ( X X X X ) -> 8 W's left / 12 = 2/3 (missing 1/3)
   2-copy loss:    4x( W W ) + ( W W _ _ ) = 10 / 12 -> Drop = 2/12 = 1/6 -> p_seg = 1/3
@@ -188,9 +204,7 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
      - Diploid (`B = 2`): bias = `0` → exact `W`!
      - Triploid (`B = 3`): bias = `−1` copy!
      - Tetraploid (`B = 4`): bias = `−2` copies!
-   - **Adding `B − 2` (`w_seg_ploidy`)** fixes `d = 1` steps, **but when `d = 2` (`4 → 2` in a tetraploid tumor):**
-     $$w_{\mathrm{seg}} + (B - 2) = \left(2 - \frac{4 - W}{2}\right) + 2 = 2 + \frac{W}{2}$$
-     A true LOH tumor (`W = 0`) gets shifted up to **`2.00`** (a guaranteed false negative at cutoff `0.50`), matching our direct segment intersection in real `B = 4, L = 2` tumors (`1/94` detected in TCGA; `1/74` in CPTAC-3).
+   - **Adding `B − 2` (`w_seg_ploidy`)** fixes `d = 1` steps inside the physical unit-step domain (`p_seg <= 2/B`, `denom > 0.05`). In `v0.4.3`, multi-copy WGD steps that violate `p_seg_ploidy_status == "valid"` (e.g., `4 → 2` when `p > 1/3`, or `4 → 1` / `4 → 0`) **abstain (`NaN`)** rather than emitting invalid numeric values. When `d = 2` still falls inside the valid unit-step domain (`p <= 1/3`, as in Twin B below), adding `B − 2` shifts `W = 0` up to `2.00` — an irreducible non-identifiability barrier.
 
 ### Proof 3 — Exact Numeric Check of the Twin-Tumor Counterexample
 
@@ -210,8 +224,8 @@ At a large deletion segment elsewhere in the genome with `L` copies remaining (a
 ## 5. Interactive Explainers & Demo
 
 - **Minimal Interactive Explainer:** **[Launch in Browser](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/index.html)** ([`docs/index.html`](index.html)) — single-screen cell dish + stacked bar covering amplification cancellation and Twin A vs. Twin B with a **Portal View** toggle.
-- **Full 6-Module Interactive Proof Workbench:** **[Launch in Browser](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** ([`docs/proof_workbench.html`](proof_workbench.html)) — complete interactive derivations (cancellation, `p_seg` dipstick, WGD `2 − B` ruler, Proposition 2 split-screen, check-yourself lab, and audited `N = 10,428` benchmarks; zero external dependencies).
-- **Reproducible Python Demo:**
+- **Full 6-Module Interactive Proof Workbench:** **[Launch in Browser](https://raw.githack.com/herndoch/seg-vaf-loh/main/docs/proof_workbench.html)** ([`docs/proof_workbench.html`](proof_workbench.html)) — complete interactive derivations (cancellation, `p_seg` dipstick, WGD `2 − B` ruler with `v0.4.3` abstention, Proposition 2 split-screen, check-yourself lab, and audited benchmarks; zero external dependencies).
+- **Reproducible Python Demo (includes `v0.4.3` WGD non-unit step abstention):**
   ```bash
   python examples/run_synthetic_demo.py
   ```

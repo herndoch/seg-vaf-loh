@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seg-vaf-loh"
-version = "0.4.1"
-description = "Exploratory summary-data LOH ranking scores from continuous clinical .seg and somatic VAF tables (without raw BAM or explicit BAF inputs)."
+version = "0.4.3"
+description = "Exploratory summary-data allelic-imbalance screening scores and input QC from continuous .seg and somatic VAF tables (without raw BAM or explicit BAF inputs)."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
     {name = "Charles Herndon"}
 ]
-keywords = ["cancer-genomics", "LOH", "copy-number", "targeted-sequencing", "cBioPortal", "AACR-GENIE", "molecular-pathology"]
+keywords = ["cancer-genomics", "LOH", "allelic-imbalance", "copy-number", "targeted-sequencing", "cBioPortal", "AACR-GENIE", "molecular-pathology"]
 dependencies = [
     "numpy>=1.22",
     "pandas>=1.5",

@@ -1,0 +1,7 @@
+physical_control_state,msk_facets_fpr_pct,msk_facets_counts,tcga_panel_fpr_pct,tcga_panel_counts,tcga_synonymous_fpr_pct,tcga_synonymous_counts
+All minor-positive (retained WT),0.41,"1,200/294,967",2.78,"261/9,376",0.89,"429/48,455"
+Balanced 1:1,0.29,"643/218,910",2.14,"133/6,218",0.5,"149/29,931"
+Unbalanced minor-positive,0.87,"517/59,502",4.5,"96/2,135",2.14,"260/12,175"
+WGD 3:1 (retained 1 WT copy),2.37,"87/3,669",10.37,17/164,3.73,34/912
+WGD 4:1 (retained 1 WT copy),1.93,"20/1,035",16.36,9/55,4.79,14/292
+Non-WGD 3:1 (diploid baseline),0.18,"3/1,678",0.0,0/80,,N/A

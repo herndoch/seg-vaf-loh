@@ -240,7 +240,7 @@
     <header class="card">
       <div class="between">
         <div class="row">
-          <span class="pill pill-primary">herndoch/seg-vaf-loh · v0.4.1</span>
+          <span class="pill pill-primary">herndoch/seg-vaf-loh · v0.4.3</span>
           <a class="pill pill-link" href="index.html">← Minimal Interactive View</a>
           <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh">GitHub Repo</a>
           <a class="pill pill-link" href="https://github.com/herndoch/seg-vaf-loh/blob/main/docs/INTUITION.md">Visual Guide (INTUITION.md)</a>
@@ -269,9 +269,9 @@
           <div class="step-box" style="display:block;"><code>R_seg</code> — <strong>Observed total DNA ratio</strong> at the target gene from <code>.seg</code> (<code>2^(log2_ratio)</code>, baseline = <code>1.00</code>).</div>
           <div class="step-box" style="display:block;"><code>VAF</code> — <strong>Variant Allele Fraction</strong>: fraction of sequencing reads carrying the mutant allele.</div>
           <div class="step-box" style="display:block;"><code>wt_loss_sig</code> — <strong>Missing wild-type signal</strong>: <code>1 − R_seg · (1 − VAF)</code>.</div>
-          <div class="step-box" style="display:block;"><code>p_seg</code> — <strong>Biopsy purity from segments</strong>: <code>2 · (1 − R_step)</code> from a large deleted segment elsewhere.</div>
-          <div class="step-box" style="display:block;"><code>w_seg</code> — <strong>Estimated tumor WT copies</strong> (diploid 1-copy assumption): <code>2 − 2 · wt_loss_sig / p_seg</code>.</div>
-          <div class="step-box" style="display:block;"><code>w_seg_ploidy</code> — <strong>Ploidy-shifted estimate</strong> when external baseline <code>B</code> is supplied: <code>w_seg + (B − 2)</code>.</div>
+          <div class="step-box" style="display:block;"><code>p_seg</code> — <strong>Biopsy purity from segments</strong>: <code>2 · (1 − R_step)</code> from a <code>≥5 Mb</code> deleted segment (<code>Δlog2 ∈ [-1.00, -0.15]</code>; v0.4.3 abstains if <code>p_seg_raw &gt; 1</code>).</div>
+          <div class="step-box" style="display:block;"><code>w_seg</code> — <strong>Estimated tumor WT copies</strong> (diploid 1-copy assumption): <code>2 − 2 · wt_loss_sig / p_seg</code> (abstains on missing/deep steps).</div>
+          <div class="step-box" style="display:block;"><code>w_seg_ploidy</code> — <strong>Ploidy-shifted estimate</strong> when external baseline <code>B</code> is supplied: <code>w_seg + (B − 2)</code>; v0.4.3 abstains (<code>NaN</code>) whenever <code>p_seg_ploidy_status != "valid"</code>.</div>
         </div>
       </div>
 
@@ -282,7 +282,7 @@
         <button data-tab="m3" class="btn tab-btn">3. WGD Bias (2 − B)</button>
         <button data-tab="m4" class="btn tab-btn">4. Twin-Tumor Proof (Prop. 2)</button>
         <button data-tab="m5" class="btn tab-btn">5. Check-Yourself Lab</button>
-        <button data-tab="m6" class="btn tab-btn">6. Audited Benchmarks (N=10,428)</button>
+        <button data-tab="m6" class="btn tab-btn">6. Audited Benchmarks &amp; v0.4.3 Calibration</button>
       </nav>
     </header>
 
@@ -552,12 +552,12 @@
     <!-- MODULE 6 -->
     <section id="m6" class="mod-panel card hidden" style="display:flex;flex-direction:column;gap:14px;">
       <div>
-        <h2>Module 6 — Audited 3-Cohort Benchmarks (<code>N = 10,428</code> Patients)</h2>
-        <p class="muted">Evaluated against caller-defined minor-allele LOH (<code>E1: n_minor == 0</code>) across TCGA PanCanAtlas (6,485), CPTAC-3 GDC (1,425), and MSK-IMPACT FFPE (2,518). Zero-training research ranking score.</p>
+        <h2>Module 6 — Audited Benchmarks &amp; <code>v0.4.3</code> Calibration / Held-Out Comparators</h2>
+        <p class="muted">Frozen 3-cohort 35-gene benchmark (<code>N = 10,428</code>: TCGA 6,485, CPTAC-3 1,425, MSK 2,518) plus <code>v0.4.3</code> WGD-stratified calibration and held-out 25-unseen-gene comparisons. Interpret as an exploratory summary-data screening &amp; QC tool, not a physical <code>W = 0</code> diagnostic or optimal ML classifier.</p>
       </div>
       <div class="grid-2">
         <div class="subcard">
-          <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Primary E1 ROC AUC (Blue: TCGA · Teal: CPTAC-3 · Purple: MSK)</div>
+          <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Frozen 35-Gene E1 ROC AUC (Blue: TCGA · Teal: CPTAC-3 · Purple: MSK)</div>
           <p class="muted" style="margin-bottom:10px;">In pooled TCGA, raw <code>.seg</code> matches AUC (0.842; AP 0.841) but fails on copy-neutral LOH (0.641).</p>
           <div id="aucBars"></div>
         </div>
@@ -566,6 +566,12 @@
           <p class="muted" style="margin-bottom:10px;">Observed <code>L = 2</code> sensitivity vs. FPR cost, plus 30-model TCGA→MSK step-positive range (<code>0.657–0.872</code>).</p>
           <div id="mlBars"></div>
         </div>
+      </div>
+      <div class="subcard tint-warning small" style="display:flex;flex-direction:column;gap:6px;">
+        <strong><code>v0.4.3</code> Scientific Honesty Disclosures (WGD Calibration, Held-Out Comparators &amp; Operational Pitfalls)</strong>
+        <div><strong>1. WGD <code>3:1</code>/<code>4:1</code> retained-WT crossings (<code>allelic_imbalance_screen_flag</code>, <code>wt_loss_sig ≥ 0.60</code>):</strong> Analytically, <code>B = 4, W = 1</code> crosses <code>0.60</code> at <code>p ≥ 2/3</code> and hits <code>0.75</code> at <code>p = 1.0</code>. Empirical retained-minor WGD <code>3:1</code>/<code>4:1</code> flag rates: MSK-50K FACETS <code>2.37% / 1.93%</code>; TCGA ABSOLUTE 35-gene panel <code>10.37% / 16.36%</code>; TCGA synonymous controls <code>3.73% / 4.79%</code>.</div>
+        <div><strong>2. Held-out 25-unseen-gene comparator benchmark (<code>18,608</code> blind-scored records):</strong> <code>wt_loss_sig</code> trails zero-parameter <code>VAF − seg_dlog2</code> (unadjusted AUC <code>−0.024</code> to <code>−0.040</code>; purity-adjusted Janes–Pepe AAUC <code>−0.014</code> to <code>−0.023</code>) and cross-platform <code>PolyLogReg</code>. Step-scaled <code>−w_seg</code> cuts control purity drift at the cost of <code>16%–47%</code> missing-step coverage, lower AP (<code>−0.055</code> to <code>−0.164</code>), and <code>31.3%–39.5%</code> WGD FPR.</div>
+        <div><strong>3. Operational pitfalls &amp; QC:</strong> <code>≥10 bp</code> indels show <code>−5.0 pp</code> VAF attenuation and <code>−9.7 pp</code> <code>w_seg ≤ 0.50</code> sensitivity vs. nonsense SNVs; filter <code>extreme_r_flag</code> before parametric regression; run <code>audit_seg_scale()</code> / <code>--check-seg-qc</code> (passes <code>25/29</code> public cohorts, catches <code>4</code> malformed sources).</div>
       </div>
     </section>
   </div>
@@ -747,22 +753,29 @@
       const { B, L } = m3Step, d = B - L, W = m3WVal;
       const baseAvg = 2 * (1 - p) + p * B, sig = (p * (B - W)) / baseAvg, p_seg = (2 * p * d) / baseAvg;
       const w_seg = 2 - (B - W) / d, w_adj = w_seg + (B - 2);
+      const plDenom = 1 - 0.5 * (B - 2) * p_seg;
+      const pPlRaw = Math.abs(plDenom) > 1e-12 ? (p_seg / plDenom) : NaN;
+      const wPlAbstains = (p_seg > 1.0 + 1e-9) || (plDenom <= 0.05) || (!Number.isFinite(pPlRaw)) || (pPlRaw <= 0) || (pPlRaw > 1.0 + 1e-9);
       const clampPct = val => Math.max(0, Math.min(100, ((val + 2) / 6) * 100));
       document.getElementById("m3MarkTrue").style.left = clampPct(W) + "%";
       document.getElementById("m3LblTrue").textContent = `True W=${W}`;
       document.getElementById("m3MarkRaw").style.left  = clampPct(w_seg) + "%";
       document.getElementById("m3LblRaw").textContent  = `raw w_seg=${fmt(w_seg,2)}`;
       document.getElementById("m3MarkAdj").style.left  = clampPct(w_adj) + "%";
-      document.getElementById("m3LblAdj").textContent  = `w_seg+(B−2)=${fmt(w_adj,2)}`;
+      document.getElementById("m3LblAdj").textContent  = wPlAbstains ? `v0.4.3 abstains (raw ${fmt(w_adj,2)})` : `w_seg+(B−2)=${fmt(w_adj,2)}`;
       const badge = document.getElementById("m3StepBadge");
-      badge.textContent = d === 1 ? `Unit Step (d=1): Bias = 2−B = ${2-B}; Adjusted Recovers W=${W}` : `2-Copy Step (d=2): Adjusted = ${fmt(w_adj,2)} vs True W=${W}`;
+      badge.textContent = d === 1
+        ? `Unit Step (d=1): Bias = 2−B = ${2-B}; Adjusted Recovers W=${W}`
+        : (wPlAbstains ? `2-Copy Step (d=2): v0.4.3 ABSTAINS (p_ploidy_raw=${fmt(pPlRaw,2)} > 1)` : `2-Copy Step (d=2, valid domain): Adjusted = ${fmt(w_adj,2)} vs True W=${W}`);
       badge.className = "pill " + (d === 1 ? "tint-success" : "tint-error");
       document.getElementById("m3ProofBox").innerHTML = `
         <div class="step-box" style="display:block;"><strong>1. Shared factor <code>p / [2(1−p) + p·B]</code>:</strong><div class="mono" style="margin-top:4px;">2·wt_loss_sig = 2·p·(B−W)/[2(1−p)+p·B] = <strong>${fmt(2*sig)}</strong> &nbsp;|&nbsp; p_seg = 2·p·d/[2(1−p)+p·B] = <strong>${fmt(p_seg)}</strong></div></div>
         <div class="step-box" style="display:block;"><strong>2. Divide (both <code>p</code> and <code>2(1−p) + p·B</code> cancel):</strong><div class="mono" style="margin-top:4px;">w_seg = 2 − (B − W) / d = 2 − (${B} − ${W}) / ${d} = <strong>${fmt(w_seg,2)}</strong></div></div>
-        <div class="step-box ${d===1?'tint-success':'tint-error'}" style="display:block;"><strong>3. Ploidy shift <code>+(B − 2) = +${B - 2}</code>:</strong> ${d === 1
+        <div class="step-box ${d===1?'tint-success':'tint-error'}" style="display:block;"><strong>3. Ploidy shift <code>+(B − 2) = +${B - 2}</code> &amp; <code>v0.4.3</code> abstention:</strong> ${d === 1
           ? `With <code>d = 1</code>, raw <code>w_seg</code> has exact shift <code>2 − B = ${2-B}</code>, and <code>w_seg + (B − 2) = <strong>${fmt(w_adj,2)}</strong></code> recovers exact <code>W = ${W}</code>.`
-          : `With <code>d = 2</code> (<code>4 → 2</code>), adding <code>+2</code> gives <code><strong>${fmt(w_adj,2)}</strong></code> — ${W===0 ? 'pushing TRUE LOH (W = 0) to 2.00 (false negative at cutoff 0.50, matching 1/94 TCGA and 1/74 CPTAC-3 empirical sensitivity).' : `overshooting true W = ${W} by +${fmt(w_adj-W,2)} copies.`}`}</div>`;
+          : (wPlAbstains
+              ? `With <code>d = 2</code> (<code>4 → 2</code>) at <code>p = ${Math.round(p*100)}%</code>, unit-step inversion gives <code>p_seg_ploidy_raw = ${fmt(pPlRaw,2)} &gt; 1</code>, so <code>v0.4.3</code> <strong>abstains (<code>w_seg_ploidy = NaN</code>)</strong> rather than emitting the biased shift <code>${fmt(w_adj,2)}</code>.`
+              : `With <code>d = 2</code> (<code>4 → 2</code>) at low purity (<code>p ≤ 33%</code>), <code>p_seg_ploidy_raw = ${fmt(pPlRaw,2)} ≤ 1</code> stays inside the valid unit-step domain and shifts to <code><strong>${fmt(w_adj,2)}</strong></code> — ${W===0 ? 'pushing TRUE LOH (W = 0) to 2.00 (Proposition 2 non-identifiability, matching 1/94 TCGA and 1/74 CPTAC-3 sensitivity).' : `overshooting true W = ${W} by +${fmt(w_adj-W,2)} copies.`}`)}</div>`;
     }
     m3P.addEventListener("input", renderM3);
 

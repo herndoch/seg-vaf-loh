@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.3] — 2026-12-21 (Post-Red-Team Hardening: Strict Abstention, Honest Imbalance Naming, & `.seg` Scale QC)
+
+### New Features & Hardening (Relative to `v0.4.1`)
+1. **Honest summary-data allelic-imbalance screening outputs (no physical copy-state or universal sub-1% FPR claims):**
+   - Added `allelic_imbalance_screen_flag` (`wt_loss_sig >= 0.60`, `~extreme_r_flag`), `high_imbalance_vaf_flag` (`wt_loss_sig >= 0.75 & vaf >= 0.75`, `~extreme_r_flag`), `segment_gain_flag` (`dlog2 >= +0.15`), and `imbalance_screen_stratum` (`high_imbalance_loss_seg`, `high_imbalance_near_neutral_seg`, `high_imbalance_gain_seg`, `below_screen_gain_seg`, `below_screen_threshold`, `unscored`) strictly reflecting summary-data score and segment direction rather than physical copy states (`2:0` CN-LOH or `W = 0`).
+   - Explicitly documented the analytical `B = 4, W = 1` (`3:1` / `4:1` / local `1:1`) threshold crossings (`wt_loss_sig >= 0.60` at `p >= 2/3`, reaching `0.75` at `p = 1.0`) and shipped WGD-stratified empirical calibration across MSK-50K FACETS and TCGA ABSOLUTE (`benchmarks/v0.4.3/`).
+2. **Exact diploid unit-step bounds & abstention on deep/homozygous deletions (`p_seg_raw > 1.0`):**
+   - Updated default `loss_step_bounds` from `(-0.75, -0.15)` in `v0.4.1` to `(-1.00, -0.15)` (the exact physical domain of a diploid `2 -> 1` single-copy deletion for `p in (0, 1]`), recovering high-purity diploid deletions up to `p = 1.00` while excluding deeper homozygous (`2 -> 0`, e.g., `-1.20` at `p = 0.565`) and multi-copy WGD steps.
+   - Emits unclipped `p_seg_raw`, `p_seg_status`, `w_seg_status`, and `n_clipped_deep_loss_segs`, plus `loss_step_quantile` (`default 0.50`). Under default `abstain_if_p_seg_gt_one=True` (`cap_p_seg_at_one=False`), any step with `p_seg_raw > 1.0` (e.g., if bounds are manually widened below `-1.00`) abstains (`p_seg = NaN`, `w_seg = NaN`, status `"abstain_exceeds_diploid_unit_limit"`) rather than silently capping at `1.0` and emitting distorted numeric `w_seg` estimates.
+3. **Strict `w_seg_ploidy` abstention on invalid/singular multi-copy WGD steps:**
+   - Added `w_seg_ploidy_status` and masked `w_seg_ploidy` and `exploratory_wseg_ploidy_flag` to `NaN` whenever `p_seg_ploidy_status != "valid"` (`gt_1`, `denom_le_0.05`, or `abstain_exceeds_diploid_unit_limit`), preventing invalid numeric outputs on 2-, 3-, and 4-copy WGD steps.
+4. **Zero-VAF MAF artifact guardrail (`zero_vaf_flag`):**
+   - Rejects `vaf == 0.0` records by default (`allow_zero_vaf=False`, returning `NaN`, `zero_vaf_flag = True`, `imbalance_screen_stratum = "unscored"`), blocking silent deletion-only scoring on MAF indels with zero ALT reads.
+5. **Built-in `.seg` input-scale QC guardrail (`audit_seg_scale` + CLI `--check-seg-qc`):**
+   - Added `audit_seg_scale(seg_df)` and CLI `--check-seg-qc` (fail-fast exit code `2`) to detect discrete integer-coded `.seg` files (`luad_oncosg_2020`, `pediatric_dkfz_2017`), non-log2 shifted baselines (GENIE `UHN`), strictly non-negative `.seg` tables (`mixed_allen_2018`), and compressed near-constant inputs before scoring (`25/29` public cohorts pass, `4/4` malformed sources caught).
+6. **Zero-ID `v0.4.3` benchmark bundle, held-out comparator disclosure, & expanded test suite (`28/28` unit tests):**
+   - Added `benchmarks/v0.4.3/` (synthetic stress table, 29-cohort `.seg` QC audit, MSK-50K step/abstention benchmark, WGD-stratified calibration table, and methods figure).
+   - Documented the 2026-12-19 held-out 25-unseen-gene comparison (showing `wt_loss_sig` trails zero-parameter `VAF - seg_dlog2` and cross-platform `PolyLogReg`), `>=10 bp` indel VAF attenuation, `extreme_r_flag` leverage, and full prior-art attribution across `README.md`, `docs/BENCHMARKS.md`, `docs/INTUITION.md`, and `paper/paper.md`.
+   - Note: an unpublished internal prototype (`v0.4.2`, never publicly tagged) tested wider `(-1.25, -0.15)` bounds with `p_seg = 1.0` capping and physical flag names; independent red-team audit identified homozygous-deletion cap distortion, non-abstaining `w_seg_ploidy`, and WGD `3:1`/`4:1` FPR crossings, directly motivating the strict abstention and honest naming shipped in `v0.4.3`.
+
+---
+
 ## [0.4.1] — 2026-12-15 (Metric-Alias Collision Fix, Direct `B = 4` FPR/PPV, Step-Positive CIs, & Reproducibility Bundle)
 
 ### Software Patch (`v0.4.1`)
